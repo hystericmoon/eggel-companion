@@ -179,7 +179,7 @@ class _Header extends StatelessWidget {
               style: inter(30, weight: 600, tracking: -0.04, height: 1.05),
             ),
             const SizedBox(height: 6),
-            Text('Eggel companion', style: dimText),
+            Text('Eggel', style: dimText),
           ],
         ),
         Wrap(

@@ -4,7 +4,7 @@ project(eggel_companion LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "eggel_companion")
+set(BINARY_NAME "Eggel")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.

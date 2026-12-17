@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.eggelcompanion" "\0"
-            VALUE "FileDescription", "eggel_companion" "\0"
+            VALUE "FileDescription", "Eggel" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "eggel_companion" "\0"
+            VALUE "InternalName", "Eggel" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.eggelcompanion. All rights reserved." "\0"
-            VALUE "OriginalFilename", "eggel_companion.exe" "\0"
-            VALUE "ProductName", "eggel_companion" "\0"
+            VALUE "OriginalFilename", "Eggel.exe" "\0"
+            VALUE "ProductName", "Eggel" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

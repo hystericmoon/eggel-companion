@@ -83,7 +83,7 @@ class _EggelAppState extends State<EggelApp> {
     return ListenableBuilder(
       listenable: _theme,
       builder: (context, _) => MaterialApp(
-        title: 'Eggel Companion',
+        title: 'Eggel',
         debugShowCheckedModeBanner: false,
         themeMode: ThemeMode.dark,
         darkTheme: ThemeData(
