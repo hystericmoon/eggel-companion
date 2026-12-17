@@ -1,6 +1,6 @@
 # Eggel Active 3 control protocol
 
-Status: **no control command is decoded yet.** This file records what is known, what has been tried, and what is open. Add each decoded command under "Commands" with its characteristic, byte layout, an example and its effect.
+Status: **battery, EQ presets, custom EQ, play/pause, volume, rename and stereo pairing are decoded.** See "Commands". The sections after it are a history of how we got there; where they disagree, "Commands" wins.
 
 ## Device identity
 
@@ -42,23 +42,40 @@ Features seen in the app UI:
 
 ## Commands
 
-None decoded yet.
+Transport: Tuya BLE, service 0xFD50. Write frame code 0x0027 (phone to speaker); report code 0x8006 (speaker to phone). A write body is a 5-byte header (`00 00 00 00`, counter) followed by datapoints of id, type, 2-byte length, value. Framing and encryption: "Phone capture decoded" below.
 
-<!-- Template:
-### <name>
-- Transport: BLE / USB HID
-- Characteristic or report: <UUID or report>
-- Layout: <byte layout>
-- Example: `<hex>`
-- Effect: <what the speaker does>
--->
+| dp | type | meaning | values | source |
+|---|---|---|---|---|
+| 2 (0x02) | bool | play / pause | 1 playing, 0 paused; also reported when playback changes | 2026-11-13 capture |
+| 5 (0x05) | value | volume | 0 to 100; see the note below | capture, probe |
+| 20 (0x14) | bool | EQ on | always sent as 1 with a preset or scene | both captures |
+| 21 (0x15) | enum | EQ preset | 0 Default, 1 Treble Boost, 2 Treble Reducer, 3 Bass Boost, 4 Bass Reducer (all confirmed) | 2026-12-17 capture |
+| 22 (0x16) | raw, 13 bytes | custom EQ | `00 0a 65`, then 10 bytes of `0xC0 + dB` | 2026-12-17 capture |
+| 27 (0x1b) | value | battery % | read only | both captures |
+| 29 (0x1d) | bool | stereo (TWS) pairing | 1 start (the app says the speaker waits 10 s), 0 stop | 2026-11-13 capture |
+| 32 (0x20) | raw | device name | UTF-8 | 2026-11-13 capture |
+
+### Custom EQ (dp 22)
+- Bands in order: 31, 62, 125, 250, 500, 1k, 2k, 4k, 8k, 16k Hz. Each is -12 to +12 dB in whole steps: `b4` = -12, `c0` = 0, `cc` = +12.
+- Header `00 0a 65`: `0a` is presumably the band count; `00` and `65` are unknown and were the same in every frame. Send them unchanged.
+- Dragging a band sends dp 22 alone, once, on release. Choosing a saved scene sends dp 20 = 1 and dp 22 together.
+- Example (-12, +6, +3, -3, 0, 0, 0, 0, 0, +12): `16 00 000d 000a65 b4c6c3bdc0c0c0c0c0cc`
+- The speaker echoes dp 22 in its change report, but the full report (code 0x0060) does not include it and dp 21 keeps the last preset. So the current custom curve cannot be read back; an app must remember it.
+
+### Volume note (dp 5)
+Writing 1 is accepted and reported as 1, but the next full report says 6 and Windows' Bluetooth volume moves to 6.3%. The speaker seems to round up to its first real step (about 1/16).
+
+### No chime setting found
+- The app panel has only play, skip, volume, EQ and stereo pairing. The device settings page is generic Tuya (name, sharing, update).
+- Smart Life's automation builder lists the functions the product declares: Play, volume, Quiet, Fast forward, Fast backward, change control, EQ switch, EQ mode, pair, bluetooth reset. There is **no voice prompt, tone, chime or auto power-off**. Raw datapoints (dp 22, 32) are not listed there, so a hidden raw one cannot be fully excluded.
+- "Quiet", "change control" and "bluetooth reset" were not sent and their ids are unknown. "Quiet" is probably playback mute, not the chime.
 
 ## Open questions
 
-1. Is the 0xFD50 traffic Tuya-encrypted, and can the device key be obtained (Tuya cloud account)?
+1. Does the on/off chime follow the speaker volume (dp 5)? Not tested.
 2. Does AB00 carry a separate vendor protocol? Needs a capture of real traffic, not blind writes.
 3. Does the USB vendor HID channel (MI_04) accept the same commands as BLE?
-4. Can the phone's Bluetooth traffic be captured? The Samsung A55 cannot expose its HCI log without root.
+4. What does the full product data model say (ids of "Quiet" and the rest, any hidden datapoint)? Readable in the Tuya IoT console for product `4xohjxi5`.
 
 ## Safety rules
 

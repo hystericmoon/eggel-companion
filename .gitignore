@@ -18,3 +18,4 @@ __pycache__/
 probe/tuya.env
 probe/tuya-log.txt
 probe/cap2/
+probe/cap3/
