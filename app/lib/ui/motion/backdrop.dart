@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme/palette.dart';
+import 'ambient.dart';
 import 'pointer_field.dart';
 import 'spring.dart';
 
@@ -45,15 +46,9 @@ class _Aurora extends StatefulWidget {
   State<_Aurora> createState() => _AuroraState();
 }
 
-class _AuroraState extends State<_Aurora> with SingleTickerProviderStateMixin {
+class _AuroraState extends State<_Aurora> {
   static Future<ui.FragmentProgram>? _program;
 
-  final _time = ValueNotifier<double>(4);
-  late final Ticker _ticker = createTicker((d) {
-    // About 30 frames a second is plenty for light this slow.
-    final t = 4 + d.inMilliseconds / 1000;
-    if (t - _time.value > 0.03) _time.value = t;
-  });
   ui.FragmentShader? _shader;
 
   @override
@@ -64,30 +59,27 @@ class _AuroraState extends State<_Aurora> with SingleTickerProviderStateMixin {
     ) {
       if (!mounted) return;
       setState(() => _shader = p.fragmentShader());
-      if (!reduceMotion) _ticker.start();
     }, onError: (Object e) => debugPrint('No aurora: $e'));
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
-    _time.dispose();
     _shader?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    painter: _AuroraPainter(_shader, _time, widget.palette),
+    painter: _AuroraPainter(_shader, widget.palette),
     size: Size.infinite,
   );
 }
 
 class _AuroraPainter extends CustomPainter {
-  _AuroraPainter(this.shader, this.time, this.palette) : super(repaint: time);
+  _AuroraPainter(this.shader, this.palette)
+    : super(repaint: AmbientClock.instance);
 
   final ui.FragmentShader? shader;
-  final ValueNotifier<double> time;
   final EggelPalette palette;
 
   @override
@@ -106,7 +98,7 @@ class _AuroraPainter extends CustomPainter {
     s
       ..setFloat(i++, small.width)
       ..setFloat(i++, small.height)
-      ..setFloat(i++, time.value);
+      ..setFloat(i++, AmbientClock.instance.time);
     for (final c in [palette.accent, palette.glow2, palette.glow3]) {
       s
         ..setFloat(i++, c.r)
@@ -198,7 +190,11 @@ class _DotGridState extends State<_DotGrid>
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    painter: _DotPainter(_field, widget.accent),
+    painter: _DotPainter(
+      _field,
+      widget.accent,
+      MediaQuery.devicePixelRatioOf(context),
+    ),
     size: Size.infinite,
   );
 }
@@ -217,6 +213,9 @@ class _DotField extends ChangeNotifier {
   Float32List vx = Float32List(0), vy = Float32List(0);
   Float32List lit = Float32List(0);
   final ripples = <_Ripple>[];
+
+  /// Whether any dot is away from home.
+  bool moved = false;
 
   void layout(Size s) {
     if (s == size) return;
@@ -250,6 +249,7 @@ class _DotField extends ChangeNotifier {
     }
     ripples.removeWhere((r) => r.r >= 420);
     var busy = ripples.isNotEmpty;
+    moved = false;
     for (var i = 0; i < count; i++) {
       var near = 0.0;
       if (p != null) {
@@ -297,6 +297,7 @@ class _DotField extends ChangeNotifier {
       final moving =
           dx[i].abs() + dy[i].abs() > 0.02 || vx[i].abs() + vy[i].abs() > 0.2;
       if (!moving) dx[i] = dy[i] = vx[i] = vy[i] = 0;
+      moved |= moving;
       if (moving || change.abs() > 0.0005) busy = true;
     }
     notifyListeners();
@@ -305,33 +306,58 @@ class _DotField extends ChangeNotifier {
 }
 
 class _DotPainter extends CustomPainter {
-  _DotPainter(this.field, this.accent) : super(repaint: field);
+  _DotPainter(this.field, this.accent, double ratio)
+    // A whole number of pixels per cell, so the tiles don't drift.
+    : ratio = (_gap * ratio).round() / _gap,
+      super(repaint: field);
 
   final _DotField field;
   final Color accent;
+  final double ratio;
 
   @override
   void paint(Canvas canvas, Size size) {
     field.layout(size);
     final n = field.count;
-    final points = Float32List(n * 2);
-    for (var i = 0; i < n; i++) {
-      points[i * 2] = field.x[i] + field.dx[i];
-      points[i * 2 + 1] = field.y[i] + field.dy[i];
+    if (n == 0) return;
+    if (field.moved) {
+      final points = Float32List(n * 2);
+      for (var i = 0; i < n; i++) {
+        points[i * 2] = field.x[i] + field.dx[i];
+        points[i * 2 + 1] = field.y[i] + field.dy[i];
+      }
+      canvas.drawRawPoints(
+        ui.PointMode.points,
+        points,
+        Paint()
+          ..color = const Color(0x26FFFFFF)
+          ..strokeWidth = _dot * 2
+          ..strokeCap = StrokeCap.round,
+      );
+    } else {
+      // At rest the grid is one repeating tile, far cheaper than thousands of
+      // separate dots in every frame.
+      final at = Offset(field.x[0] - _gap / 2, field.y[0] - _gap / 2);
+      canvas
+        ..save()
+        ..translate(at.dx, at.dy)
+        ..drawRect(
+          Offset.zero & size,
+          Paint()
+            ..shader = ui.ImageShader(
+              _tile(ratio),
+              TileMode.repeated,
+              TileMode.repeated,
+              (Matrix4.diagonal3Values(1 / ratio, 1 / ratio, 1)).storage,
+            ),
+        )
+        ..restore();
     }
-    canvas.drawRawPoints(
-      ui.PointMode.points,
-      points,
-      Paint()
-        ..color = const Color(0x26FFFFFF)
-        ..strokeWidth = _dot * 2
-        ..strokeCap = StrokeCap.round,
-    );
     final paint = Paint();
     for (var i = 0; i < n; i++) {
       final e = field.lit[i];
       if (e <= 0.02) continue;
-      final at = Offset(points[i * 2], points[i * 2 + 1]);
+      final at = Offset(field.x[i] + field.dx[i], field.y[i] + field.dy[i]);
       canvas.drawCircle(
         at,
         _dot + e * 5,
@@ -346,5 +372,29 @@ class _DotPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DotPainter old) => old.accent != accent;
+  bool shouldRepaint(_DotPainter old) =>
+      old.accent != accent || old.ratio != ratio;
+
+  static ui.Image? _image;
+  static double _imageRatio = 0;
+
+  /// One dot in the middle of an otherwise empty cell, at screen resolution.
+  static ui.Image _tile(double ratio) {
+    if (_image case final i? when _imageRatio == ratio) return i;
+    final px = (_gap * ratio).round();
+    final rec = ui.PictureRecorder();
+    Canvas(rec)
+      ..scale(px / _gap)
+      ..drawCircle(
+        const Offset(_gap / 2, _gap / 2),
+        _dot,
+        Paint()..color = const Color(0x26FFFFFF),
+      );
+    final pic = rec.endRecording();
+    _image?.dispose();
+    _image = pic.toImageSync(px, px);
+    _imageRatio = ratio;
+    pic.dispose();
+    return _image!;
+  }
 }

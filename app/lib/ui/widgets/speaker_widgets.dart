@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../motion/ambient.dart';
 import '../motion/pointer_field.dart';
 import '../motion/spring.dart';
 import '../theme/palette.dart';
@@ -299,25 +300,15 @@ class Orb extends StatefulWidget {
   State<Orb> createState() => _OrbState();
 }
 
-class _OrbState extends State<Orb> with SingleTickerProviderStateMixin {
-  final _time = ValueNotifier<double>(4);
-  late double _energy = widget.active ? 1 : 0.12;
-  late final Ticker _ticker = createTicker((d) {
-    _energy += ((widget.active ? 1 : 0.12) - _energy) * 0.05;
-    _time.value = 4 + d.inMicroseconds / 1e6;
-  });
+class _OrbState extends State<Orb> {
+  static double _wanted(bool active) => active ? 1 : 0.12;
+
+  late final _energy = _Energy(_wanted(widget.active));
 
   @override
-  void initState() {
-    super.initState();
-    if (!reduceMotion) _ticker.start();
-  }
-
-  @override
-  void dispose() {
-    _ticker.dispose();
-    _time.dispose();
-    super.dispose();
+  void didUpdateWidget(Orb old) {
+    super.didUpdateWidget(old);
+    _energy.target = _wanted(widget.active);
   }
 
   @override
@@ -325,22 +316,37 @@ class _OrbState extends State<Orb> with SingleTickerProviderStateMixin {
     child: RepaintBoundary(
       child: CustomPaint(
         size: const Size.square(230),
-        painter: _OrbPainter(_time, () => _energy, widget.palette),
+        painter: _OrbPainter(_energy, widget.palette),
       ),
     ),
   );
 }
 
-class _OrbPainter extends CustomPainter {
-  _OrbPainter(this.time, this.energy, this.palette) : super(repaint: time);
+/// How much the orb moves; eases toward [target] in about a second.
+class _Energy {
+  _Energy(this.target) : _x = target;
+  double target;
+  double _x;
+  double _last = 0;
 
-  final ValueNotifier<double> time;
-  final double Function() energy;
+  double at(double time) {
+    final dt = (time - _last).clamp(0.0, 0.1);
+    _last = time;
+    return _x = reduceMotion ? target : target + (_x - target) * exp(-3 * dt);
+  }
+}
+
+class _OrbPainter extends CustomPainter {
+  _OrbPainter(this.energy, this.palette)
+    : super(repaint: AmbientClock.instance);
+
+  final _Energy energy;
   final EggelPalette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final t = time.value, e = energy();
+    final t = AmbientClock.instance.time;
+    final e = energy.at(t);
     final k = size.width / 460;
     canvas.saveLayer(Offset.zero & size, Paint());
     canvas
@@ -394,7 +400,7 @@ class _OrbPainter extends CustomPainter {
 }
 
 /// Text with a soft light that sweeps across it every five seconds.
-class ShinyText extends StatefulWidget {
+class ShinyText extends StatelessWidget {
   const ShinyText(this.text, {super.key, required this.style, this.align});
 
   final String text;
@@ -402,45 +408,23 @@ class ShinyText extends StatefulWidget {
   final TextAlign? align;
 
   @override
-  State<ShinyText> createState() => _ShinyTextState();
-}
-
-class _ShinyTextState extends State<ShinyText>
-    with SingleTickerProviderStateMixin {
-  late final _sweep = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 5),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    if (!reduceMotion) _sweep.repeat();
-  }
-
-  @override
-  void dispose() {
-    _sweep.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final text = Text(
-      widget.text,
+      this.text,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      textAlign: widget.align,
-      style: widget.style,
+      textAlign: align,
+      style: style,
     );
     if (reduceMotion) return text;
     return AnimatedBuilder(
-      animation: _sweep,
+      animation: AmbientClock.instance,
       child: text,
       builder: (_, child) => ShaderMask(
         blendMode: BlendMode.srcIn,
         shaderCallback: (r) {
-          final x = r.width * (-0.25 + 3 * _sweep.value);
+          final x =
+              r.width * (-0.25 + 3 * (AmbientClock.instance.time / 5 % 1));
           final half = r.width * 0.2;
           return LinearGradient(
             colors: const [eggelInk, Color(0x88FFFFFF), eggelInk],
