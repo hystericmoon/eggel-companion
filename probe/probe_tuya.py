@@ -2,9 +2,10 @@
 
 Connects over BLE (service 0xFD50), does the Tuya session handshake with the
 local key from probe/tuya.env, asks for the device status and logs every
-datapoint it reports. It never sends a datapoint-set command.
+datapoint it reports. It sends no datapoint-set command, with one exception:
+`--volume N` sets the speaker's own volume (dp 5) to N, at most 10.
 
-Run: python -I probe/probe_tuya.py        (speaker on, NOT connected to the phone)
+Run: python -I probe/probe_tuya.py [--volume N]   (speaker on, NOT connected to the phone)
 Log: probe/tuya-log.txt  (never contains the local key)
 """
 import asyncio
@@ -24,6 +25,8 @@ WRITE = "00000001-0000-1001-8001-00805f9b07d0"
 NOTIFY = "00000002-0000-1001-8001-00805f9b07d0"
 SERVICE = "0000fd50-0000-1000-8000-00805f9b34fb"
 MTU = 20
+MAX_VOLUME = 10  # never louder than this from a script
+VOLUME = None
 
 
 def log(msg):
@@ -228,6 +231,11 @@ async def main():
         r = await expect()
         log(f"pair reply code={r[0]} data={r[3].hex()} crc_ok={r[-1]}")
 
+        if VOLUME is not None:
+            log(f"setting speaker volume (dp 5) to {VOLUME}")
+            await send(0x27, bytes([0, 0, 0, 0, 1, 5, 2, 0, 4]) + VOLUME.to_bytes(4, "big"))
+            await asyncio.sleep(0.5)
+
         # 3. ask for the status; log everything that comes back
         await send(3)
         await asyncio.sleep(1)
@@ -262,4 +270,8 @@ async def main_retry():
 
 
 if __name__ == "__main__":
+    if "--volume" in sys.argv:
+        VOLUME = int(sys.argv[sys.argv.index("--volume") + 1])
+        if not 0 <= VOLUME <= MAX_VOLUME:
+            sys.exit(f"volume must be 0 to {MAX_VOLUME}")
     sys.exit(asyncio.run(main_retry()))
