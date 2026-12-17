@@ -125,6 +125,8 @@ class BleBridge(private val activity: Activity) {
         startScan()
     }
 
+    private var retries = 0
+
     private fun startScan() {
         if (stopped || scanning) return
         val scanner = adapter?.bluetoothLeScanner
@@ -172,7 +174,12 @@ class BleBridge(private val activity: Activity) {
                 val wasConnected = connected
                 val wasStopped = stopped
                 cleanup()
-                if (!wasStopped) {
+                if (!wasStopped && !wasConnected && st == 133 && retries < 2) {
+                    // Stale link: wait a moment, then scan and connect again.
+                    retries++
+                    status("connecting", "Retrying ($retries)")
+                    main.postDelayed({ if (!stopped) startScan() }, 1500)
+                } else if (!wasStopped) {
                     if (wasConnected) status("disconnected", "Connection lost")
                     else status("failed", "Could not connect to the speaker (status $st). It may need a power cycle.")
                 }
@@ -207,7 +214,7 @@ class BleBridge(private val activity: Activity) {
                 fail("Could not subscribe (the speaker may need a power cycle)")
                 return
             }
-            connected = true
+            connected = true; retries = 0
             push(mapOf("type" to "packetSize", "value" to maxOf(20, mtu - 3)))
             status("connected")
         }

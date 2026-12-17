@@ -57,10 +57,33 @@ class VolumePlan {
   final double scale;
 }
 
+/// USB-C is louder than Bluetooth at the same effective percent (Bluetooth
+/// goes through the speaker's own volume curve). One-point ear check: the USB-C
+/// effective percent that sounds as loud as Bluetooth at [kMatchRef] (shown 50).
+/// PLACEHOLDER until measured by ear (2026-12-17): set [kUsbMatched] to the
+/// USB-C effective percent that matches. Equal to [kMatchRef] = no correction.
+const double kMatchRef = 18.7;
+const double kUsbMatched = 10;
+
+bool _isUsb(double floor) => floor > 0 && floor < 1;
+
+// Log-log piecewise line through (0.5, 0.5), (kMatchRef, kUsbMatched),
+// (100, 100). [forward] maps a Bluetooth-referenced level to the USB-C level.
+double _match(double x, {required bool forward}) {
+  const lo = kQuietestPercent;
+  final xs = forward ? [lo, kMatchRef, 100.0] : [lo, kUsbMatched, 100.0];
+  final ys = forward ? [lo, kUsbMatched, 100.0] : [lo, kMatchRef, 100.0];
+  final v = x.clamp(lo, 100.0).toDouble();
+  final i = v <= xs[1] ? 0 : 1;
+  final t = (log(v) - log(xs[i])) / (log(xs[i + 1]) - log(xs[i]));
+  return exp(log(ys[i]) + t * (log(ys[i + 1]) - log(ys[i])));
+}
+
 VolumePlan planVolume(double shown, double floor) {
   if (shown <= 0) return const VolumePlan(0, 1);
   if (floor <= 0) return VolumePlan(shown.clamp(0.0, 100.0).toDouble(), 1);
-  final e = shownToDevice(shown, kQuietestPercent);
+  var e = shownToDevice(shown, kQuietestPercent);
+  if (_isUsb(floor)) e = _match(e, forward: true);
   if (e >= floor) return VolumePlan(e, 1);
   return VolumePlan(floor, e / floor);
 }
@@ -69,5 +92,7 @@ VolumePlan planVolume(double shown, double floor) {
 double shownFromDevice(double endpoint, double scale, double floor) {
   if (endpoint <= 0) return 0;
   if (floor <= 0) return deviceToShown(endpoint, 0);
-  return deviceToShown(endpoint * scale, kQuietestPercent);
+  var e = endpoint * scale;
+  if (_isUsb(floor)) e = _match(e, forward: false);
+  return deviceToShown(e, kQuietestPercent);
 }
