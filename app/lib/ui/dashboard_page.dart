@@ -49,11 +49,17 @@ class DashboardPage extends StatelessWidget {
           body: Backdrop(
             palette: theme.palette,
             child: SafeArea(
+              // The page scrolls behind the navigation bar.
+              bottom: false,
               child: LayoutBuilder(
                 builder: (context, box) => SingleChildScrollView(
-                  padding: box.maxWidth <= 620
-                      ? const EdgeInsets.fromLTRB(14, 14, 14, 40)
-                      : const EdgeInsets.fromLTRB(20, 24, 20, 48),
+                  padding:
+                      (box.maxWidth <= 620
+                          ? const EdgeInsets.fromLTRB(14, 14, 14, 24)
+                          : const EdgeInsets.fromLTRB(20, 24, 20, 48)) +
+                      EdgeInsets.only(
+                        bottom: MediaQuery.viewPaddingOf(context).bottom,
+                      ),
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 1200),
@@ -338,7 +344,7 @@ class _NowPlaying extends StatelessWidget {
           ),
         ),
         if (state.artist.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 2),
           Text(
             state.artist,
             maxLines: 1,
@@ -346,7 +352,7 @@ class _NowPlaying extends StatelessWidget {
             style: inter(16, weight: 400, color: eggelDim),
           ),
         ],
-        const SizedBox(height: 26),
+        const SizedBox(height: 22),
         Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 14,

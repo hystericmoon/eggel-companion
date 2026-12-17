@@ -208,6 +208,7 @@ class _Ripple {
 class _DotField extends ChangeNotifier {
   Size size = Size.zero;
   int count = 0;
+  int cols = 0;
   Float32List x = Float32List(0), y = Float32List(0); // home
   Float32List dx = Float32List(0), dy = Float32List(0); // displacement
   Float32List vx = Float32List(0), vy = Float32List(0);
@@ -220,7 +221,7 @@ class _DotField extends ChangeNotifier {
   void layout(Size s) {
     if (s == size) return;
     size = s;
-    final cols = max(0, ((s.width - s.width % _gap / 2) / _gap).ceil());
+    cols = max(0, ((s.width - s.width % _gap / 2) / _gap).ceil());
     final rows = max(0, ((s.height - s.height % _gap / 2) / _gap).ceil());
     count = cols * rows;
     x = Float32List(count);
@@ -342,7 +343,8 @@ class _DotPainter extends CustomPainter {
         ..save()
         ..translate(at.dx, at.dy)
         ..drawRect(
-          Offset.zero & size,
+          // Whole cells only, so no dot is cut in half at the edges.
+          Offset.zero & Size(field.cols * _gap, n / field.cols * _gap),
           Paint()
             ..shader = ui.ImageShader(
               _tile(ratio),

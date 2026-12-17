@@ -409,12 +409,17 @@ class ShinyText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Text(
-      this.text,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      textAlign: align,
-      style: style,
+    // Room for the tails of letters like g, which hang below the line and
+    // would otherwise fall outside the light.
+    final text = Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text(
+        this.text,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        textAlign: align,
+        style: style,
+      ),
     );
     if (reduceMotion) return text;
     return AnimatedBuilder(

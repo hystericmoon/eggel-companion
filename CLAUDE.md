@@ -113,4 +113,5 @@ Find out how the official app controls the speaker.
   - Preset curves are drawn illustrations (the official app never shows them). Dragging a band starts from the drawn shape and sends the custom EQ on release.
   - Windows uses Skia, not Impeller (`main.cpp`): GPU 33% instead of 79%, 229 MB instead of 1.2 GB. An idle focused window still uses about 40% of one core. The engine switch `no-enable-impeller` is ignored; `enable-impeller=false` works.
   - Demo without speaker, Bluetooth or sound: `flutter run -t lib/main_demo.dart`. Screenshot: docs/design/app-dashboard.png.
-  - Checked: 49 tests, analyze clean, Windows debug and release builds, Android debug APK builds, demo used by mouse on Windows. NOT checked: the real speaker (custom EQ, stereo pairing), the new UI on the phone or Mac.
+  - Checked: 49 tests, analyze clean, Windows debug and release builds, Android debug APK builds, demo used by mouse on Windows. NOT checked: the real speaker (custom EQ, stereo pairing), the new UI on the Mac.
+  - Phone (2026-12-18): release APK installed on the Samsung; layout and scrolling checked with the speaker off, so no control was used there. It uses about 65% of one core while open. Notification access is off on the phone, so the app asks for it. After `adb install`, confirm the app is in front (`dumpsys window | grep mCurrentFocus`) before a screenshot.
