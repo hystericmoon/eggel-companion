@@ -71,14 +71,13 @@ List<int>? decodeCustomEq(List<int> body) {
 class SpeakerLink extends ChangeNotifier {
   SpeakerLink(
     this._ble, {
-    TuyaCredentials? credentials,
+    this._credentials,
     this.retryAfter = const Duration(seconds: 8),
     this.pairingWindow = const Duration(seconds: 10),
     List<int>? customBands,
     this.customActive = false,
     this.onCustomEq,
-  }) : _credentials = credentials,
-       customBands =
+  }) : customBands =
            customBands != null &&
                customBands.length == 10 &&
                customBands.every((b) => b.abs() <= maxBandDb)

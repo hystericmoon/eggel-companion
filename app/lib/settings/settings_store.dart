@@ -35,8 +35,9 @@ class FileSettingsStore implements SettingsStore {
         if (base != null) dir = '$base${Platform.pathSeparator}EggelCompanion';
       } else if (Platform.isMacOS) {
         final home = env['HOME'];
-        if (home != null)
+        if (home != null) {
           dir = '$home/Library/Application Support/EggelCompanion';
+        }
       } else if (Platform.isAndroid) {
         dir = await const MethodChannel('eggel/media')
             .invokeMethod<String>('storageDir');
