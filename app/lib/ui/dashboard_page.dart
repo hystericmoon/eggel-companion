@@ -8,9 +8,9 @@ import 'home_page.dart' show AccessBanner, Transport, outputLabel;
 import 'speaker_page.dart' show LinkRename;
 import 'theme/palette.dart';
 import 'tools_cards.dart';
-import 'widgets/eq_curve.dart';
+import 'widgets/eq_editor.dart';
 import 'widgets/glass.dart';
-import 'widgets/page_frame.dart' show GlowChip;
+import 'widgets/stereo_pair_row.dart';
 import 'widgets/visualizer.dart';
 import 'widgets/volume_ring.dart';
 
@@ -650,29 +650,6 @@ class _Tag extends StatelessWidget {
   );
 }
 
-/// Illustrative curves for the five presets (the speaker's real curves are
-/// not known), shown on the EQ picture only.
-const _previewShapes = <List<double>>[
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 1, 3, 5, 7, 8],
-  [0, 0, 0, 0, 0, -1, -3, -5, -7, -8],
-  [8, 7, 5, 3, 1, 0, 0, 0, 0, 0],
-  [-8, -7, -5, -3, -1, 0, 0, 0, 0, 0],
-];
-
-const _bandLabels = [
-  '31',
-  '62',
-  '125',
-  '250',
-  '500',
-  '1k',
-  '2k',
-  '4k',
-  '8k',
-  '16k',
-];
-
 class _SoundCard extends StatelessWidget {
   const _SoundCard({required this.palette, required this.link});
 
@@ -683,14 +660,12 @@ class _SoundCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = link;
     final live = l != null && l.status == LinkStatus.connected;
-    final preset = (l?.eqPreset ?? 0).clamp(0, eqPresetNames.length - 1);
-    final gains = _previewShapes[preset];
     final note = l == null
         ? 'The equalizer needs the speaker link, which is not available on this device yet.'
         : !l.available
         ? 'Add the speaker\'s Tuya key to settings.json to turn on the equalizer.'
         : live
-        ? 'Presets change the speaker itself.'
+        ? 'Changes are made on the speaker itself.'
         : '${l.detail.isEmpty ? 'Connecting to the speaker' : l.detail}. Presets turn on when it connects.';
     return GlassCard(
       padding: const EdgeInsets.all(24),
@@ -723,108 +698,7 @@ class _SoundCard extends StatelessWidget {
             style: const TextStyle(fontSize: 13, color: eggelMuted),
           ),
           const SizedBox(height: 16),
-          Opacity(
-            opacity: live ? 1 : 0.55,
-            child: Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (var i = 0; i < eqPresetNames.length; i++)
-                  GlowChip(
-                    key: Key('preset-$i'),
-                    label: eqPresetNames[i],
-                    palette: palette,
-                    selected: i == preset,
-                    onTap: live
-                        ? () => l.setEqPreset(i).catchError((_) {})
-                        : null,
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          _Well(
-            padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
-            child: EqCurve(gains: gains, palette: palette, height: 150),
-          ),
-          const SizedBox(height: 20),
-          _Well(
-            padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
-            child: SliderTheme(
-              data: SliderThemeData(
-                trackHeight: 4,
-                disabledActiveTrackColor: palette.accent,
-                disabledInactiveTrackColor: Colors.white.withValues(
-                  alpha: 0.14,
-                ),
-                disabledThumbColor: palette.accent,
-                thumbShape: const RoundSliderThumbShape(
-                  disabledThumbRadius: 7,
-                  enabledThumbRadius: 7,
-                ),
-                overlayShape: SliderComponentShape.noOverlay,
-                trackShape: const RoundedRectSliderTrackShape(),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  for (var i = 0; i < 10; i++)
-                    Expanded(
-                      child: Column(
-                        children: [
-                          Text(
-                            '${gains[i] > 0 ? '+' : ''}${gains[i].round()}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: eggelText,
-                            ),
-                          ),
-                          SizedBox(
-                            height: 132,
-                            child: RotatedBox(
-                              quarterTurns: 3,
-                              child: Slider(
-                                value: gains[i],
-                                min: -12,
-                                max: 12,
-                                onChanged: null,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            _bandLabels[i],
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: eggelMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SoonTag(label: 'Needs decoding'),
-              SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Custom bands (31 Hz to 16 kHz, plus and minus 12 dB) need the speaker\'s band command, which is not decoded yet. The curve is a preview shape.',
-                  key: Key('bands-note'),
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: eggelMuted,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-            ],
-          ),
+          EqEditor(palette: palette, link: l),
         ],
       ),
     );
@@ -919,11 +793,8 @@ class _SpeakerCard extends StatelessWidget {
             ),
           if (live) LinkRename(link: l, palette: palette, framed: false),
           const SizedBox(height: 8),
-          for (final row in const [
-            'Stereo pair',
-            'Auto power-off',
-            'Voice prompts',
-          ])
+          if (live) StereoPairRow(link: l, palette: palette),
+          for (final row in [if (!live) 'Stereo pair'])
             Container(
               constraints: const BoxConstraints(minHeight: 44),
               decoration: BoxDecoration(
@@ -946,23 +817,4 @@ class _SpeakerCard extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The dark inset box behind the EQ curve and the band sliders.
-class _Well extends StatelessWidget {
-  const _Well({required this.child, required this.padding});
-
-  final Widget child;
-  final EdgeInsets padding;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: padding,
-    decoration: BoxDecoration(
-      color: Colors.black.withValues(alpha: 0.25),
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
-    ),
-    child: child,
-  );
 }

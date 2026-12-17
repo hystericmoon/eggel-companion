@@ -5,6 +5,7 @@ import '../speaker/speaker.dart';
 import 'theme/palette.dart';
 import 'widgets/glass.dart';
 import 'widgets/page_frame.dart';
+import 'widgets/stereo_pair_row.dart';
 
 /// Speaker: what the app really knows, and what waits for the speaker link.
 class SpeakerPage extends StatelessWidget {
@@ -62,6 +63,8 @@ class SpeakerPage extends StatelessWidget {
             ),
             if (link?.status == LinkStatus.connected)
               LinkRename(link: link!, palette: palette),
+            if (link?.status == LinkStatus.connected)
+              GlassCard(child: StereoPairRow(link: link!, palette: palette)),
             if (link?.status != LinkStatus.connected)
               GlassCard(
                 child: Column(
@@ -77,7 +80,7 @@ class SpeakerPage extends StatelessWidget {
                     ),
                     SizedBox(height: 6),
                     Text(
-                      'Battery, rename, stereo pair, auto power-off and voice prompts.',
+                      'Battery, rename and stereo pair.',
                       key: Key('needs-link'),
                       style: TextStyle(fontSize: 13, color: eggelMuted),
                     ),

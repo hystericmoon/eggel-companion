@@ -35,7 +35,9 @@ class Dp {
   static const volume = 5;
   static const eqOn = 20;
   static const eqPreset = 21;
+  static const customEq = 22;
   static const battery = 27;
+  static const stereoPairing = 29;
   static const name = 32;
 }
 
@@ -48,6 +50,22 @@ const eqPresetNames = [
   'Bass reducer',
 ];
 
+/// Custom EQ body: `00 0a 65`, then ten bytes of 0xC0 + dB, 31 Hz to 16 kHz.
+/// The header never changed in the capture, so it is sent as seen.
+const _customEqHeader = [0x00, 0x0A, 0x65];
+
+List<int> encodeCustomEq(List<int> bands) => [
+  ..._customEqHeader,
+  for (final b in bands) 0xC0 + b,
+];
+
+/// The ten bands, or null when the bytes are not in the known layout.
+List<int>? decodeCustomEq(List<int> body) {
+  if (body.length != 13) return null;
+  final bands = [for (final b in body.skip(3)) b - 0xC0];
+  return bands.every((b) => b.abs() <= SpeakerLink.maxBandDb) ? bands : null;
+}
+
 /// The speaker's own settings over the Tuya BLE link. Keeps one connection and
 /// reconnects after a drop. Never sends anything the phone app does not.
 class SpeakerLink extends ChangeNotifier {
@@ -55,7 +73,17 @@ class SpeakerLink extends ChangeNotifier {
     this._ble, {
     TuyaCredentials? credentials,
     this.retryAfter = const Duration(seconds: 8),
-  }) : _credentials = credentials;
+    this.pairingWindow = const Duration(seconds: 10),
+    List<int>? customBands,
+    this.customActive = false,
+    this.onCustomEq,
+  }) : _credentials = credentials,
+       customBands =
+           customBands != null &&
+               customBands.length == 10 &&
+               customBands.every((b) => b.abs() <= maxBandDb)
+           ? List.of(customBands)
+           : List.filled(10, 0);
 
   final BleLink _ble;
   final TuyaCredentials? _credentials;
@@ -67,6 +95,21 @@ class SpeakerLink extends ChangeNotifier {
   int? eqPreset;
   int? volume;
   String? name;
+
+  static const maxBandDb = 12;
+
+  /// The last custom EQ. The speaker does not report it in its full status,
+  /// so the app remembers it ([onCustomEq] saves it).
+  List<int> customBands;
+
+  /// True when the custom EQ was chosen last, rather than a preset.
+  bool customActive;
+  final void Function(List<int> bands, bool active)? onCustomEq;
+
+  /// True for [pairingWindow] after stereo pairing starts.
+  bool stereoPairing = false;
+  final Duration pairingWindow;
+  Timer? _pairingTimer;
 
   /// True when credentials exist, so a link can be attempted.
   bool get available => _credentials != null;
@@ -205,7 +248,7 @@ class SpeakerLink extends ChangeNotifier {
         );
       case TuyaCode.dpReport:
         if (f.body.length < 7) return;
-        applyReport(parseDataPoints(f.body, start: 7));
+        applyReport(parseDataPoints(f.body, start: 7), full: f.body[5] == 0x80);
         // The phone acknowledges change reports (flags 0000), not full ones.
         if (f.body[5] == 0 && f.body[6] == 0) {
           unawaited(
@@ -233,15 +276,26 @@ class SpeakerLink extends ChangeNotifier {
     }
   }
 
-  /// Applies datapoints from a report (also used by tests).
+  /// Applies datapoints from a report (also used by tests). A [full] status
+  /// always carries the last preset, even while a custom EQ is playing, so
+  /// only a preset that changed there ends the custom EQ.
   @visibleForTesting
-  void applyReport(List<DataPoint> dps) {
+  void applyReport(List<DataPoint> dps, {bool full = false}) {
     for (final d in dps) {
       switch (d.id) {
         case Dp.battery:
           battery = d.asInt;
         case Dp.eqPreset:
-          eqPreset = d.asInt;
+          final v = d.asInt;
+          if (!full || (eqPreset != null && eqPreset != v)) {
+            _setCustom(customBands, false);
+          }
+          eqPreset = v;
+        case Dp.customEq:
+          final bands = decodeCustomEq(d.value);
+          if (bands != null) _setCustom(bands, true);
+        case Dp.stereoPairing:
+          _setPairing(d.asBool);
         case Dp.volume:
           volume = d.asInt;
         case Dp.name:
@@ -260,6 +314,46 @@ class SpeakerLink extends ChangeNotifier {
     await _send(TuyaCode.dpWrite, body);
   }
 
+  void _setCustom(List<int> bands, bool active) {
+    if (active == customActive && listEquals(bands, customBands)) return;
+    customBands = List.of(bands);
+    customActive = active;
+    onCustomEq?.call(customBands, active);
+  }
+
+  void _setPairing(bool on) {
+    _pairingTimer?.cancel();
+    stereoPairing = on;
+    if (on) {
+      // The speaker does not report the end of its pairing window.
+      _pairingTimer = Timer(pairingWindow, () {
+        stereoPairing = false;
+        notifyListeners();
+      });
+    }
+  }
+
+  /// Sets the ten bands in dB, 31 Hz to 16 kHz (datapoint 22, sent with "EQ
+  /// on" as the phone app does when a saved scene is picked).
+  Future<void> setCustomEq(List<int> bands) async {
+    if (bands.length != 10 || bands.any((b) => b.abs() > maxBandDb)) {
+      throw ArgumentError('Ten bands of -$maxBandDb to +$maxBandDb dB');
+    }
+    await _writeDps([
+      DataPoint.boolean(Dp.eqOn, true),
+      DataPoint.raw(Dp.customEq, encodeCustomEq(bands)),
+    ]);
+    _setCustom(bands, true);
+    notifyListeners();
+  }
+
+  /// Starts or stops pairing with a second speaker (datapoint 29).
+  Future<void> setStereoPairing(bool on) async {
+    await _writeDps([DataPoint.boolean(Dp.stereoPairing, on)]);
+    _setPairing(on);
+    notifyListeners();
+  }
+
   /// Picks an EQ preset (index into [eqPresetNames]).
   Future<void> setEqPreset(int index) async {
     if (index < 0 || index >= eqPresetNames.length) {
@@ -269,6 +363,7 @@ class SpeakerLink extends ChangeNotifier {
       DataPoint.boolean(Dp.eqOn, true),
       DataPoint.enumeration(Dp.eqPreset, index),
     ]);
+    _setCustom(customBands, false);
     eqPreset = index;
     notifyListeners();
   }
@@ -302,6 +397,7 @@ class SpeakerLink extends ChangeNotifier {
   void dispose() {
     _stopped = true;
     _retry?.cancel();
+    _pairingTimer?.cancel();
     _sub?.cancel();
     _ble.dispose();
     super.dispose();

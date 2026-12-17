@@ -26,10 +26,16 @@ Future<void> main() async {
       : FakeSpeaker();
   // The speaker's own settings (battery, EQ) over Bluetooth LE. Windows only
   // for now; needs the Tuya credentials in settings.json (key 'tuya').
+  final eq = settings.get<Map>('customEq');
+  final bands = eq?['bands'];
   final SpeakerLink? link = (Platform.isWindows || Platform.isAndroid)
       ? SpeakerLink(
           ChannelBleLink(),
           credentials: TuyaCredentials.fromMap(settings.get<Map>('tuya')),
+          customBands: bands is List ? bands.whereType<int>().toList() : null,
+          customActive: eq?['active'] == true,
+          onCustomEq: (bands, active) =>
+              settings.set('customEq', {'bands': bands, 'active': active}),
         )
       : null;
   link?.start();

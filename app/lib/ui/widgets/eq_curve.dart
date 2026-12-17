@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/palette.dart';
 
 /// Ten-band EQ drawn as a glowing curve. [gains] are dB, -12..+12.
-/// Display only for now; dragging arrives with the speaker protocol.
+/// Display only; the sliders in eq_editor.dart change the bands.
 class EqCurve extends StatelessWidget {
   const EqCurve({
     super.key,
