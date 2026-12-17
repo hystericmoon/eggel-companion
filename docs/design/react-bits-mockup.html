@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Eggel app in the React Bits style</title>
-<meta name="claude:search" content="Interactive design mockup of a dark speaker companion app dashboard in the style of React Bits. Drag the volume dial, equalizer bands, sliders, switches and time wheel to feel the motion, change the glow color, and show which React Bits component inspired each part.">
+<meta name="claude:search" content="Interactive design mockup of a dark speaker companion app dashboard in the style of React Bits. Turn the volume knob, drag the equalizer faders, sliders, switches and alarm ring to feel the motion, change the glow color, and show which React Bits component inspired each part.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -37,11 +37,11 @@ header{margin-bottom:20px}
 .ctl{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--well2);transition:transform .16s cubic-bezier(.23,1,.32,1)}
 .ctl:active{transform:scale(.9)}.ctl.big{width:72px;height:72px;background:var(--ink);color:#18181b}
 svg.i{width:22px;height:22px;fill:currentColor}
-.dial{position:relative;width:min(250px,100%);aspect-ratio:1;margin:auto}
-.dial svg{width:100%;height:100%;touch-action:none;cursor:grab;border-radius:50%}
-.dial path{fill:none;stroke-linecap:round}
+.dial{position:relative;width:min(270px,100%);aspect-ratio:1;margin:auto}
+#dial,#day{display:block;width:100%;height:100%;touch-action:none;cursor:grab;border-radius:50%}#dial:active,#day:active{cursor:grabbing}
+.day{width:190px;height:190px;margin:auto}
 .read{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none}
-.read b{font-size:60px;font-weight:500;line-height:1;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.read b{font-size:50px;font-weight:500;line-height:1;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
 .scrollx{overflow-x:auto;scrollbar-width:none;margin:-4px;padding:4px}
 .seg{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:4px;border-radius:15px;background:var(--well);touch-action:pan-y;min-width:620px}
 .seg button{height:40px;font-size:13px;opacity:.7;position:relative;z-index:1;white-space:nowrap;transition:opacity .16s,color .16s}
@@ -54,7 +54,11 @@ svg.i{width:22px;height:22px;fill:currentColor}
 .band div u{position:absolute;left:50%;bottom:0;width:min(38px,100%);height:20px;margin-bottom:-10px;transform:translateX(-50%);border-radius:6px;background:linear-gradient(#fff,#d4d4d8);box-shadow:0 3px 10px #000a}
 .band div u::after{content:"";position:absolute;left:7px;right:7px;top:9px;height:2px;border-radius:2px;background:#18181b}
 .band b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
-#tank{width:112px;height:168px;border-radius:26px;flex:none;background:var(--well)}
+.cells{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;height:72px}
+.cells i{position:relative;border-radius:7px;background:var(--well2);overflow:hidden}
+.cells i::after{content:"";position:absolute;inset:0;background:var(--ink);opacity:var(--f);animation:charge .45s cubic-bezier(.23,1,.32,1) backwards;animation-delay:calc(var(--i)*70ms + .2s)}
+.cells.low i::after{background:#ff4d4d}
+@keyframes charge{from{opacity:0;transform:translateY(100%)}}
 .hold{position:relative;height:48px;border-radius:15px;background:var(--well2);overflow:hidden;width:100%;touch-action:manipulation;user-select:none;transition:transform .16s}
 .hold:active{transform:scale(.97)}.hold i{position:absolute;inset:0;background:var(--a);transform-origin:left;transform:scaleX(0)}
 .hold span{position:relative}
@@ -65,17 +69,13 @@ svg.i{width:22px;height:22px;fill:currentColor}
 .sq::after{content:"";position:absolute;inset:-6px}
 .sq i{position:absolute;top:4px;left:0;width:26px;height:26px;border-radius:50%;background:#77777f;transition:background .3s,box-shadow .3s}
 .sq[aria-checked=true]{background:color-mix(in srgb,var(--a) 18%,#1c1c1e)}.sq[aria-checked=true] i{background:var(--a);box-shadow:0 0 18px 3px color-mix(in srgb,var(--a) 65%,transparent)}
-.wheel{position:relative;display:flex;align-items:center;height:140px;border-radius:20px;background:#171719;padding:0 10px;font-size:24px;font-variant-numeric:tabular-nums;overflow:hidden}
-.wheel>u{position:absolute;left:8px;right:8px;top:50px;height:40px;border-radius:12px;background:#2b2b2e}
-.col{position:relative;flex:1;height:100%;cursor:grab;touch-action:none}
-.col span{position:absolute;inset:50px 0 auto;height:40px;display:grid;place-items:center}
 #ruler{width:100%;height:72px;touch-action:none;cursor:grab;display:block}
 .rng{position:relative;height:60px;touch-action:none;cursor:grab;margin:0 11px}.rng b{position:absolute;top:18px;height:4px;border-radius:4px;left:-11px;right:-11px;background:var(--well2)}.rng b+b{background:var(--a);box-shadow:0 0 12px color-mix(in srgb,var(--a) 50%,transparent)}
 .rng u{position:absolute;top:9px;left:0;width:22px;height:22px;margin-left:-11px;border-radius:8px;background:var(--ink)}.rng span{position:absolute;top:40px;transform:translateX(-50%);font-size:13px;font-weight:400;color:var(--dim)}
 .grow{flex:1}.bar{margin-bottom:22px;padding-bottom:16px;border-bottom:1px solid #ffffff14}
 @media(max-width:1040px){.s7,.s5,.s8,.s4{grid-column:span 12}.s3{grid-column:span 6}}
 @media(max-width:620px){main{padding:14px 14px 40px}.s3{grid-column:span 12}.now{flex-direction:column;text-align:center}.now .row{justify-content:center}.title{font-size:32px}.eq{gap:4px}.card{padding:18px}.band{font-size:13px;letter-spacing:-.05em}}
-@media(prefers-reduced-motion:reduce){.title{animation:none}}
+@media(prefers-reduced-motion:reduce){.title,.cells i::after{animation:none}}
 </style></head><body>
 <canvas id="sky" aria-hidden="true"></canvas><canvas id="dots" aria-hidden="true"></canvas>
 <main>
@@ -87,16 +87,17 @@ svg.i{width:22px;height:22px;fill:currentColor}
 <section class="card now s7"><em class="tag">Orb and ShinyText</em><canvas id="orb" width="460" height="460" aria-hidden="true"></canvas>
 <div class="grow"><p class="dim">Now playing</p><p class="title" style="margin:8px 0 6px">Midnight in Jakarta</p><p class="dim" style="font-size:16px">Sample Artist</p>
 <div class="row" style="margin-top:26px;gap:14px"><button class="ctl" aria-label="Previous"><svg class="i" viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg></button><button class="ctl big" id="play" aria-label="Pause"><svg class="i" style="width:28px;height:28px" viewBox="0 0 24 24"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></button><button class="ctl" aria-label="Next"><svg class="i" viewBox="0 0 24 24"><path d="M15.500 5H18v14h-2.500zM4 5l10.500 7L4 19z"/></svg></button></div></div></section>
-<section class="card s5"><em class="tag">CometDial</em><div class="row sb"><h2>Volume</h2><span class="dim">Capped at <span id="capsay">80</span></span></div>
-<div class="dial"><svg id="dial" viewBox="0 0 200 200" tabindex="0" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100"></svg><div class="read"><b id="vol">40</b><span class="dim">of 100</span></div></div></section>
+<section class="card s5"><em class="tag">Studio Knob</em><div class="row sb"><h2>Volume</h2><span class="dim">Capped at <span id="capsay">80</span></span></div>
+<div class="dial"><canvas id="dial" tabindex="0" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100"></canvas><div class="read"><b id="vol">40</b></div></div></section>
 <section class="card s8"><em class="tag">RubberSegment and Iso Fader</em><div class="row sb"><h2>Sound</h2><span class="dim" id="eqsay">Drag a band to make it yours</span></div>
 <div class="scrollx"><div class="seg" id="seg" role="radiogroup" aria-label="Sound preset"><i></i></div></div><div class="eq" id="eq"></div></section>
-<section class="card s4"><em class="tag">SloshGauge and HoldButton</em><h2>Speaker</h2>
-<div class="row" style="gap:20px;align-items:stretch"><canvas id="tank" width="224" height="336" role="img" aria-label="Battery 78 percent"></canvas><div style="display:flex;flex-direction:column;justify-content:space-between"><div><p class="num">78<small>%</small></p><p class="dim" style="margin-top:6px">Battery</p></div><div><p>Active 3</p><p class="dim">Tap to rename</p></div></div></div>
+<section class="card s4"><em class="tag">Power Cells and HoldButton</em><h2>Speaker</h2>
+<div class="row sb" style="align-items:flex-end"><div><p class="num"><span id="bat"></span><small>%</small></p><p class="dim" style="margin-top:6px">Battery</p></div><div style="text-align:right"><p>Active 3</p><p class="dim">Tap to rename</p></div></div>
+<div class="cells" id="cells" role="img"></div>
 <div class="grow"></div><div><p class="dim" style="margin-bottom:12px">Pair a second Active 3 for stereo. The speaker may make a sound.</p><button class="hold" id="hold"><i></i><span>Hold to pair</span></button></div></section>
 <section class="card s3"><em class="tag">Ruler Picker and Glow Toggle</em><div class="row sb"><h2>Sleep timer</h2><button class="sq" role="switch" aria-checked="true" aria-label="Sleep timer"><i></i></button></div><p class="num"><span id="o1"></span><small> min</small></p><div class="grow"></div><canvas id="ruler" tabindex="0" role="slider" aria-label="Sleep minutes" aria-valuemin="0" aria-valuemax="120"></canvas></section>
 <section class="card s3"><em class="tag">WakeSlider and Glow Toggle</em><div class="row sb"><h2>Volume cap</h2><button class="sq" role="switch" aria-checked="true" aria-label="Volume cap"><i></i></button></div><p class="num"><span id="o2"></span><small> max</small></p><div class="grow"></div><div class="wake" data-o="o2" data-v="80" data-max="100" data-l="Volume cap"></div></section>
-<section class="card s3"><em class="tag">TimeWheel and Glow Toggle</em><div class="row sb"><h2>Alarm</h2><button class="sq" role="switch" aria-checked="false" aria-label="Alarm"><i></i></button></div><div class="wheel"><u></u><div class="col" data-n="24" data-v="6" data-l="Hour"></div><b style="position:relative;opacity:.6">:</b><div class="col" data-n="60" data-v="30" data-l="Minute"></div></div></section>
+<section class="card s3"><em class="tag">Day Ring and Glow Toggle</em><div class="row sb"><h2>Alarm</h2><button class="sq" role="switch" aria-checked="false" aria-label="Alarm"><i></i></button></div><div class="day"><canvas id="day" tabindex="0" role="slider" aria-label="Alarm time" aria-valuemin="0" aria-valuemax="1435"></canvas></div></section>
 <section class="card s3"><em class="tag">Time Window and Glow Toggle</em><div class="row sb"><h2>Night volume</h2><button class="sq" role="switch" aria-checked="true" aria-label="Night volume"><i></i></button></div><p class="num" style="font-size:28px"><span id="n1"></span><small> to </small><span id="n2"></span></p><p class="dim">Stays at 20 or lower</p><div class="grow"></div><div class="rng" id="rng"><b></b><b></b><u tabindex="0" role="slider" aria-label="Night starts"></u><u tabindex="0" role="slider" aria-label="Night ends"></u></div></section>
 </div></main>
 <script>{
@@ -115,13 +116,22 @@ addEventListener('pointermove',e=>{for(const c of $$('.card')){const r=c.getBoun
 
 $$('.sq').forEach(b=>{const t=b.firstElementChild,on=()=>b.getAttribute('aria-checked')==='true';const s=spring(on()?32:4,x=>{t.style.transform=`translateX(${x}px)`},420,1);s.draw(s.x,0);b.onclick=()=>{const n=!on();b.setAttribute('aria-checked',n);s.go(n?32:4);if(b.id==='names')document.body.classList.toggle('names',n)}});
 
-let cap=80;const D=$('#dial'),pt=a=>{const r=a*Math.PI/180;return[100+80*Math.cos(r),100+80*Math.sin(r)]},arc=(a,b)=>`M${pt(a)}A80 80 0 ${b-a>180?1:0} 1 ${pt(b)}`,S0=110,SW=320;
-D.innerHTML=`<path d="${arc(S0,S0+SW)}" stroke="#fff" stroke-opacity=".14" stroke-width="5"/><path id="lit" stroke="#fafafa" stroke-width="5"/><g id="com">${'<path stroke="var(--a)"/>'.repeat(12)}</g><circle id="capm" r="2.600" fill="var(--a)"/><circle id="head" r="9" fill="#fafafa"/>`;
-const com=[...$('#com').children],volS=spring(40,(x,v)=>{const a=S0+clamp(x,0,100)/100*SW,s=clamp(Math.abs(v)/220,0,1),g=150*s/12,d=Math.sign(v)||1;$('#lit').setAttribute('d',a>S0+.2?arc(S0,a):'');const[p,q]=pt(a);$('#head').setAttribute('cx',p);$('#head').setAttribute('cy',q);com.forEach((c,j)=>{let l=d>0?a-(j+1)*g:a+j*g,h=l+g;l=clamp(l,S0,S0+SW);h=clamp(h,S0,S0+SW);const w=1-j/12;c.style.opacity=h-l>.05?w*s:0;if(h-l>.05){c.setAttribute('d',arc(l,h));c.setAttribute('stroke-width',5+13*w*s)}});$('#vol').textContent=Math.round(clamp(x,0,100))},300,.75);
-const setVol=v=>{v=clamp(Math.round(v),0,cap);volS.go(v);D.setAttribute('aria-valuenow',v)};
-const capMark=()=>{const[x,y]=pt(S0+cap/100*SW);$('#capm').setAttribute('cx',x*.86+14);$('#capm').setAttribute('cy',y*.86+14);$('#capsay').textContent=cap};
-volS.draw(40,0);capMark();D.setAttribute('aria-valuenow',40);keys(D,()=>volS.to,setVol,5);
-drag(D,e=>{const r=D.getBoundingClientRect();let a=(Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)*180/Math.PI-S0+720)%360;if(a>SW)a=a<SW+20?SW:0;setVol(a/SW*100)});
+const fit=C=>{const q=Math.min(devicePixelRatio||1,2),w=C.clientWidth,h=C.clientHeight;if(C.width!==Math.round(w*q)||C.height!==Math.round(h*q)){C.width=Math.round(w*q);C.height=Math.round(h*q)}const c=C.getContext('2d');c.setTransform(q,0,0,q,0,0);c.clearRect(0,0,w,h);c.shadowBlur=0;return[c,w,h]};
+let cap=80;const D=$('#dial'),S0=.75*Math.PI,SW=1.5*Math.PI,ray=(c,x,y,a,f,t)=>{c.beginPath();c.moveTo(x+Math.cos(a)*f,y+Math.sin(a)*f);c.lineTo(x+Math.cos(a)*t,y+Math.sin(a)*t);c.stroke()},disc=(c,x,y,r,f)=>{c.fillStyle=f;c.beginPath();c.arc(x,y,r,0,7);c.fill()};
+const knob=(x,v)=>{const[c,w]=fit(D),m=w/2,k=w/270,n=clamp(x,0,100)/100,hot=clamp(Math.abs(v)/200,0,1);
+for(let i=0;i<=40;i++){const f=i/40,a=S0+f*SW,on=n>0&&f<=n+.002,over=f>cap/100+.002;c.shadowColor=T[1];c.shadowBlur=on?12+hot*14:0;disc(c,m+Math.cos(a)*124*k,m+Math.sin(a)*124*k,(over?2:3.4+(on?hot*1.2:0))*k,on?T[1]:over?'#ffffff1a':'#ffffff38')}
+c.shadowColor='#000c';c.shadowBlur=26*k;c.shadowOffsetY=12*k;disc(c,m,m,104*k,'#0b0b0c');c.shadowBlur=0;c.shadowOffsetY=0;
+let g=c.createLinearGradient(0,m-100*k,0,m+100*k);g.addColorStop(0,'#55555c');g.addColorStop(.5,'#2a2a2e');g.addColorStop(1,'#151517');disc(c,m,m,100*k,g);
+c.lineWidth=2*k;c.lineCap='round';c.strokeStyle='#0009';for(let i=0;i<72;i++)ray(c,m,m,i/72*2*Math.PI+n*SW,91*k,98*k);
+g=c.createLinearGradient(0,m-88*k,0,m+88*k);g.addColorStop(0,'#2d2d31');g.addColorStop(1,'#19191b');disc(c,m,m,88*k,g);
+c.shadowColor=T[1];c.shadowBlur=14;c.strokeStyle=T[1];c.lineWidth=6*k;ray(c,m,m,S0+n*SW,62*k,78*k);c.shadowBlur=0;$('#vol').textContent=Math.round(n*100)};
+const volS=spring(40,knob,300,.8),setVol=v=>{v=clamp(Math.round(v),0,cap);volS.go(v);D.setAttribute('aria-valuenow',v)};
+const capMark=()=>{$('#capsay').textContent=cap;knob(volS.x,0)};
+D.setAttribute('aria-valuenow',40);keys(D,()=>volS.to,setVol,5);D.addEventListener('wheel',e=>{e.preventDefault();setVol(volS.to-Math.sign(e.deltaY)*2)},{passive:false});new ResizeObserver(()=>knob(volS.x,0)).observe(D);
+// Grab the knob to turn it from where it is; tap a light to jump there.
+let ka=0,kv=0,turn=false;drag(D,(e,f)=>{const r=D.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,a=Math.atan2(y,x);if(f){turn=Math.hypot(x,y)<r.width*.4;ka=a;kv=volS.to;if(turn)return}if(turn){let d=a-ka;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;ka=a;kv=clamp(kv+d/SW*100,0,cap);setVol(kv)}else{let q=(a-S0+4*Math.PI)%(2*Math.PI);if(q>SW)q=q<SW+Math.PI/4?SW:0;setVol(q/SW*100)}});
+
+{const n=78,c=$('#cells');$('#bat').textContent=n;c.setAttribute('aria-label',`Battery ${n} percent`);c.classList.toggle('low',n<=20);c.innerHTML=Array.from({length:10},(_,i)=>`<i style="--i:${i};--f:${clamp(n/10-i,0,1)}"></i>`).join('')}
 
 const P={Default:[0,0,0,0,0,0,0,0,0,0],'Treble Boost':[0,0,0,0,0,1,3,5,6,7],'Treble Reducer':[0,0,0,0,0,-1,-3,-5,-6,-7],'Bass Boost':[7,6,5,3,1,0,0,0,0,0],'Bass Reducer':[-7,-6,-5,-3,-1,0,0,0,0,0],Custom:[5,4,2,-1,-2,0,2,3,4,3]},names=Object.keys(P),hz=['31','62','125','250','500','1k','2k','4k','8k','16k'];
 const seg=$('#seg'),th=seg.firstElementChild;seg.insertAdjacentHTML('beforeend',names.map(n=>`<button role="radio" aria-checked="false">${n}</button>`).join(''));
@@ -135,7 +145,13 @@ $$('.wake').forEach(w=>{const n=26,max=+w.dataset.max;w.innerHTML='<i></i>'.repe
 const s=spring(+w.dataset.v,(x,v)=>{const h=x/max*n-.5,t=clamp(Math.abs(v)/max/2.2,0,1);amp+=(t-amp)*.35;if(!v)amp=0;const R=1.5+5*amp,d=Math.sign(v)||1;bs.forEach((b,i)=>{const q=(i-h)*d,r=q<0?R*1.6:R*.7,l=Math.abs(q)<r?amp*Math.cos(Math.PI*q/2/r)**2:0;b.style.height=12+46*l+'px';b.className=i<=h+.01?'on':''})},240,1);
 const set=v=>{v=clamp(Math.round(v/5)*5,5,max);s.go(v);$('#'+w.dataset.o).textContent=v;w.setAttribute('aria-valuenow',v);if(w.dataset.o==='o2'){cap=v;capMark();if(volS.to>cap)setVol(cap)}};set(s.x);s.draw(s.x,0);keys(w,()=>s.to,set,5);drag(w,e=>{const r=w.getBoundingClientRect();set((e.clientX-r.left)/r.width*max)})});
 
-$$('.col').forEach(c=>{const n=+c.dataset.n;c.innerHTML='<span></span>'.repeat(5);const sp=[...c.children];c.tabIndex=0;c.setAttribute('role','spinbutton');c.setAttribute('aria-label',c.dataset.l);const s=spring(+c.dataset.v,x=>{const m=Math.round(x);sp.forEach((e,j)=>{const i=m+j-2,d=i-x;e.textContent=String(((i%n)+n)%n).padStart(2,'0');e.style.transform=`translateY(${d*38}px) perspective(200px) rotateX(${-d*32}deg)`;e.style.opacity=clamp(1-Math.abs(d)*.55,0,1)});c.setAttribute('aria-valuenow',((m%n)+n)%n)},260,.85);s.draw(s.x);let y,b;drag(c,(e,f)=>{if(f){y=e.clientY;b=s.to}s.go(b-(e.clientY-y)/38)},()=>s.go(Math.round(s.to)));c.addEventListener('wheel',e=>{e.preventDefault();s.go(Math.round(s.to)+Math.sign(e.deltaY))},{passive:false});keys(c,()=>s.to,v=>s.go(v))});
+{const C=$('#day'),hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');let m=390;
+const draw=x=>{const[c,w,h]=fit(C),o=w/2,R=w/2-14,at=((x%1440)+1440)%1440;c.lineCap='round';for(let i=0;i<48;i++){const a=i/48*2*Math.PI-Math.PI/2,day=i>=12&&i<36;let d=Math.abs(i*30-at);d=Math.min(d,1440-d);const n=Math.exp(-((d/55)**2));c.strokeStyle=day?'#e0aa45':'#6a6aa0';c.lineWidth=i%12?2:4;ray(c,o,o,a,R-9-n*5,R+3)}
+c.textAlign='center';c.textBaseline='middle';c.fillStyle='#a1a1aa';c.font='400 13px Inter,sans-serif';['00','06','12','18'].forEach((t,i)=>{const a=i/4*2*Math.PI-Math.PI/2;c.fillText(t,o+Math.cos(a)*(R-25),o+Math.sin(a)*(R-25))});
+const a=at/1440*2*Math.PI-Math.PI/2;c.shadowColor=T[1];c.shadowBlur=14;disc(c,o+Math.cos(a)*(R-3),o+Math.sin(a)*(R-3),11,T[1]);c.shadowBlur=0;c.fillStyle='#fafafa';c.font='500 29px Inter,sans-serif';c.fillText(hm(m),o,o+1)},s=spring(m,draw,380,.8);
+const put=v=>{m=((Math.round(v/5)*5)%1440+1440)%1440;let d=((m-s.to)%1440+1440)%1440;if(d>720)d-=1440;s.go(s.to+d);draw(s.x);C.setAttribute('aria-valuenow',m);C.setAttribute('aria-valuetext',hm(m))};put(m);
+drag(C,e=>{const r=C.getBoundingClientRect();put((Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)+Math.PI/2)/(2*Math.PI)*1440)});keys(C,()=>m,put,5);C.addEventListener('wheel',e=>{e.preventDefault();put(m-Math.sign(e.deltaY)*5)},{passive:false});
+document.fonts.ready.then(()=>draw(s.x));$$('.sw').forEach(b=>b.addEventListener('click',()=>{draw(s.x);knob(volS.x,0)}))}
 
 {const C=$('#ruler'),c=C.getContext('2d');let x=45,v=0,held=0,lx=0,lt=0,raf=0;
 const draw=()=>{const q=Math.min(devicePixelRatio||1,2),w=C.clientWidth;if(C.width!==Math.round(w*q)){C.width=Math.round(w*q);C.height=72*q}c.setTransform(q,0,0,q,0,0);c.clearRect(0,0,w,72);c.textAlign='center';c.font='400 13px Inter,sans-serif';c.fillStyle='#fafafa';for(let i=0;i<=120;i++){const p=w/2+(i-x)*9;if(p<0||p>w)continue;c.globalAlpha=1-Math.abs(p-w/2)/(w/2);c.fillRect(p-.75,14,1.5,i%5?11:24);if(i%15===0)c.fillText(i,p,62)}c.globalAlpha=1;c.fillStyle=T[1];c.shadowColor=T[1];c.shadowBlur=12;c.fillRect(w/2-1.5,5,3,37);c.shadowBlur=0;const n=Math.round(x);$('#o1').textContent=n;C.setAttribute('aria-valuenow',n)};
@@ -152,8 +168,6 @@ const H=$('#hold'),hf=H.firstElementChild,hl=H.lastElementChild;let hp=0,held=fa
 let playing=true,energy=1;$('#play').onclick=()=>{playing=!playing;$('#play').setAttribute('aria-label',playing?'Pause':'Play');$('#play path').setAttribute('d',playing?'M7 5h3.6v14H7zM13.4 5H17v14h-3.6z':'M8 5l11.500 7L8 19z')};
 const O=$('#orb').getContext('2d');
 function orb(t){O.clearRect(0,0,460,460);O.save();O.translate(230,230);O.globalCompositeOperation='lighter';for(let k=0;k<3;k++){O.beginPath();for(let i=0;i<=120;i++){const a=i/120*Math.PI*2,r=150+energy*(13*Math.sin(a*3+t*1.3+k*2)+9*Math.sin(a*5-t*1.8+k)+5*Math.sin(a*8+t*3.1*(k+1)/2))-k*6;O.lineTo(Math.cos(a)*r,Math.sin(a)*r)}O.closePath();const g=O.createRadialGradient(0,0,70,0,0,185);g.addColorStop(0,'#0000');g.addColorStop(.72,T[k+1]+'55');g.addColorStop(1,T[k+1]+'ee');O.fillStyle=g;O.fill();O.strokeStyle=T[k+1];O.lineWidth=2;O.stroke()}O.restore()}
-const K=$('#tank').getContext('2d');let lean=0,lv=0;$('#tank').onpointermove=e=>{lv+=clamp(e.movementX,-20,20)*.12};
-function tank(t,dt){lv+=(-60*lean-2.2*lv)*dt;lean+=lv*dt;K.clearRect(0,0,224,336);for(const[c,o,z]of[['#fafafa66',1.700,.6],['#fafafa',0,1]]){K.fillStyle=c;K.beginPath();K.moveTo(0,336);for(let x=0;x<=224;x+=8){const u=x/224*Math.PI;K.lineTo(x,336*.22+Math.cos(u)*lean*26*z+Math.sin(t*1.7+o)*4*Math.cos(u)+3*Math.sin(t*2.4+o)*Math.cos(2*u))}K.lineTo(224,336);K.fill()}}
 
 const gl=$('#sky').getContext('webgl');let U;if(gl){const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,`precision highp float;uniform vec2 r;uniform float t;uniform vec3 a,b,c;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
@@ -173,6 +187,6 @@ if(n&&!still){fx+=M.vx*n*3.2;fy+=M.vy*n*3.2}
 for(const s of shocks){const sx=d.x-s.x,sy=d.y-s.y,m=Math.hypot(sx,sy)||1,g=Math.exp(-(((m-s.r)/34)**2))*(1-s.r/420);if(g>.01){lit=Math.max(lit,g);if(!still){fx+=sx/m*g*5200;fy+=sy/m*g*5200}}}
 d.u+=fx*dt;d.w+=fy*dt;d.a+=d.u*dt;d.b+=d.w*dt;d.e+=(lit-d.e)*Math.min(1,dt*(lit>d.e?22:5));const x=d.x+d.a,y=d.y+d.b;if(d.e>.02)hot.push([x,y,d.e]);else{G.moveTo(x+1.6,y);G.arc(x,y,1.6,0,7)}}
 G.fill();for(const[x,y,e]of hot){G.globalAlpha=.15;G.fillStyle='#fff';G.beginPath();G.arc(x,y,1.6,0,7);G.fill();G.fillStyle=T[1];G.globalAlpha=e*.22;G.beginPath();G.arc(x,y,1.6+e*5,0,7);G.fill();G.globalAlpha=Math.min(1,e*1.2);G.beginPath();G.arc(x,y,1.6+e*1.5,0,7);G.fill()}G.globalAlpha=1}
-let last=0;function frame(ms){const dt=clamp((ms-last)/1000,.001,.033),t=still?4:ms/1000;last=ms;for(const s of [...springs])s.step(dt);energy+=((playing?1:.12)-energy)*.05;orb(t);tank(t,still?0:dt);sky(t);grid(dt);
+let last=0;function frame(ms){const dt=clamp((ms-last)/1000,.001,.033),t=still?4:ms/1000;last=ms;for(const s of [...springs])s.step(dt);energy+=((playing?1:.12)-energy)*.05;orb(t);sky(t);grid(dt);
 if(done>0){done-=dt;if(done<=0)hl.textContent='Hold to pair'}else{hp=clamp(hp+(held?dt/1.5:-dt*5),0,1);if(hp===1){done=1.8;held=false;hl.textContent='Looking for a speaker'}}hf.style.transform=`scaleX(${hp})`;requestAnimationFrame(frame)}requestAnimationFrame(frame);
 }</script></body></html>
