@@ -58,12 +58,12 @@ class VolumePlan {
 }
 
 /// USB-C is louder than Bluetooth at the same effective percent (Bluetooth
-/// goes through the speaker's own volume curve). One-point ear check: the USB-C
-/// effective percent that sounds as loud as Bluetooth at [kMatchRef] (shown 50).
-/// PLACEHOLDER until measured by ear (2026-12-17): set [kUsbMatched] to the
-/// USB-C effective percent that matches. Equal to [kMatchRef] = no correction.
-const double kMatchRef = 18.7;
-const double kUsbMatched = 10;
+/// goes through the speaker's own volume curve). One-point ear check by the
+/// owner (2026-12-17): Bluetooth shown 20 (about 4.45% effective) sounds as
+/// loud as USB-C shown 6 (about 1.55% effective). Both are measured on the
+/// uncorrected scale. The curve is a guess elsewhere: check other levels by ear.
+const double kMatchRef = 4.45;
+const double kUsbMatched = 1.55;
 
 bool _isUsb(double floor) => floor > 0 && floor < 1;
 

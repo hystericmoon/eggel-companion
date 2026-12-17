@@ -62,10 +62,10 @@ void main() {
 
   test('USB-C is matched to Bluetooth loudness through the ear-check point', () {
     // Bluetooth-referenced 18.7 (shown ~50) maps to the matched USB level.
-    final e = shownToDevice(50, kQuietestPercent);
-    final usb = planVolume(50, 0.5);
-    expect(e, closeTo(kMatchRef, 0.5));
-    expect(usb.endpoint, closeTo(kUsbMatched, 0.5));
+    final e = shownToDevice(20, kQuietestPercent);
+    final usb = planVolume(20, 0.5);
+    expect(e, closeTo(kMatchRef, 0.05));
+    expect(usb.endpoint, closeTo(kUsbMatched, 0.05));
     expect(planVolume(100, 0.5).endpoint, closeTo(100, 1e-6));
     expect(planVolume(1, 0.5).endpoint,
         lessThanOrEqualTo(shownToDevice(1, kQuietestPercent)));
@@ -78,6 +78,6 @@ void main() {
       last = d;
     }
     // Bluetooth is untouched.
-    expect(planVolume(50, 5.5).endpoint, closeTo(e, 1e-6));
+    expect(planVolume(20, 5.5).endpoint, 5.5);
   });
 }
