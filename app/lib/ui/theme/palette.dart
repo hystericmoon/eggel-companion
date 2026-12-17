@@ -45,17 +45,39 @@ const rose = EggelPalette(
 
 const allPalettes = [ember, aqua, violet, mint, rose];
 
-/// Fixed surface colors shared by every theme.
-const eggelBackground = Color(0xFF07080C);
-const eggelText = Color(0xFFF4F4F6);
+/// Fixed surfaces, near black and the same in every theme. Color only shows up
+/// in glow and motion.
+const eggelBackground = Color(0xFF0A0A0B);
+const eggelCard = Color(0xB8121214);
+const eggelLine = Color(0x17FFFFFF);
+const eggelWell = Color(0xFF1C1C1E);
+const eggelWell2 = Color(0xFF27272A);
+const eggelInk = Color(0xFFFAFAFA);
+const eggelDim = Color(0xFFA1A1AA);
 
-/// Font for headings and big numbers (bundled in assets/fonts).
-const kHeadingFont = 'SpaceGrotesk';
+/// Text and icons on top of [eggelInk].
+const eggelOnInk = Color(0xFF18181B);
 
-const eggelMuted = Color(0xFFA9ACBA);
+/// Inter at [size] with the tight tracking of the design. [tracking] is in em.
+TextStyle inter(
+  double size, {
+  int weight = 500,
+  double tracking = -0.015,
+  double height = 1.45,
+  Color color = eggelInk,
+}) => TextStyle(
+  fontFamily: 'Inter',
+  fontSize: size,
+  fontWeight: FontWeight.values[weight ~/ 100 - 1],
+  fontVariations: [FontVariation.weight(weight.toDouble())],
+  letterSpacing: size * tracking,
+  height: height,
+  color: color,
+  fontFeatures: const [FontFeature.tabularFigures()],
+  decoration: TextDecoration.none,
+);
 
-/// Text drawn on top of the accent color.
-const eggelOnAccent = Color(0xFF0A0B10);
+final dimText = inter(14, weight: 400, color: eggelDim);
 
 /// Holds the chosen palette and remembers it in [settings] when given.
 class ThemeController extends ChangeNotifier {

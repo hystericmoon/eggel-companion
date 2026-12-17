@@ -62,9 +62,9 @@ flutter:
     - family: Inter
       fonts:
         - asset: assets/fonts/Inter.ttf
-    - family: SpaceGrotesk
-      fonts:
-        - asset: assets/fonts/SpaceGrotesk.ttf
+
+  shaders:
+    - shaders/aurora.frag
 
   # To add assets to your application, add an assets section, like this:
   # assets:

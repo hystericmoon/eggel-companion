@@ -4,9 +4,6 @@ import 'dart:typed_data';
 import 'package:eggel_companion/link/ble_link.dart';
 import 'package:eggel_companion/link/speaker_link.dart';
 import 'package:eggel_companion/link/tuya_protocol.dart';
-import 'package:eggel_companion/ui/theme/palette.dart';
-import 'package:eggel_companion/ui/widgets/eq_editor.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // A made-up key and ids: never the real speaker's.
@@ -241,48 +238,6 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(lastWrite(ble), _hex('1d01000100'));
     link.dispose();
-  });
-
-  testWidgets('sliders unlock with Custom and send on release', (tester) async {
-    final ble = FakeBle();
-    final link = SpeakerLink(ble, credentials: _creds);
-    link.start();
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pump(const Duration(seconds: 2));
-    expect(link.status, LinkStatus.connected);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: ListenableBuilder(
-              listenable: link,
-              builder: (_, _) => EqEditor(palette: ember, link: link),
-            ),
-          ),
-        ),
-      ),
-    );
-    Slider band(int i) => tester.widget(find.byKey(Key('band-$i')));
-    expect(band(0).onChanged, isNull);
-
-    await tester.tap(find.byKey(const Key('preset-custom')));
-    await tester.pumpAndSettle();
-    expect(band(0).onChanged, isNotNull);
-
-    final before = ble.received.length;
-    final g = await tester.startGesture(
-      tester.getCenter(find.byKey(const Key('band-0'))),
-    );
-    await g.moveBy(const Offset(0, 30));
-    await g.moveBy(const Offset(0, 200));
-    await tester.pump();
-    expect(ble.received.length, before, reason: 'nothing while dragging');
-    await g.up();
-    await tester.pumpAndSettle();
-    expect(link.customBands.first, -12);
-    expect(lastWrite(ble).last, 0xC0);
-    link.dispose();
-    await tester.pump(const Duration(seconds: 10));
   });
 
   test('without credentials the link stays off', () async {

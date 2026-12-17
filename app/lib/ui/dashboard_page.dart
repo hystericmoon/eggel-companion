@@ -2,20 +2,27 @@ import 'package:flutter/material.dart';
 
 import '../link/speaker_link.dart';
 import '../speaker/speaker.dart';
-import '../speaker/volume_curve.dart';
 import '../tools/tools_controller.dart';
-import 'home_page.dart' show AccessBanner, Transport, outputLabel;
-import 'speaker_page.dart' show LinkRename;
+import 'motion/backdrop.dart';
+import 'sound_card.dart';
+import 'speaker_card.dart';
 import 'theme/palette.dart';
 import 'tools_cards.dart';
-import 'widgets/eq_editor.dart';
-import 'widgets/glass.dart';
-import 'widgets/stereo_pair_row.dart';
-import 'widgets/visualizer.dart';
-import 'widgets/volume_ring.dart';
+import 'widgets/control_area.dart';
+import 'widgets/glow_card.dart';
+import 'widgets/speaker_widgets.dart';
+import 'widgets/studio_knob.dart';
 
-/// Desktop dashboard: everything on one screen (replaces the tabs on wide
-/// windows). Now playing, volume, sound, speaker and the app tools.
+/// Short name of the connection, from the output's name: "USB-C", "Bluetooth"
+/// or empty when it can't be told.
+String outputLabel(String name) {
+  final n = name.toLowerCase();
+  if (n.contains('active 3')) return 'Bluetooth';
+  return n.contains('(speaker)') ? 'USB-C' : '';
+}
+
+/// The whole app on one page: now playing, volume, sound, speaker and tools.
+/// Twelve columns on wide windows, one on phones.
 class DashboardPage extends StatelessWidget {
   const DashboardPage({
     super.key,
@@ -33,272 +40,187 @@ class DashboardPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([theme, ?link]),
-      builder: (context, _) {
-        final palette = theme.palette;
-        return StreamBuilder<SpeakerState>(
-          stream: speaker.states,
-          initialData: speaker.state,
-          builder: (context, snap) {
-            final s = snap.data!;
-            return Scaffold(
-              backgroundColor: eggelBackground,
-              body: AuroraBackground(
-                palette: palette,
-                child: SafeArea(
-                  child: Align(
-                    alignment: Alignment.topCenter,
+      listenable: Listenable.merge([theme, tools, ?link]),
+      builder: (context, _) => StreamBuilder<SpeakerState>(
+        stream: speaker.states,
+        initialData: speaker.state,
+        builder: (context, snap) => Scaffold(
+          backgroundColor: eggelBackground,
+          body: Backdrop(
+            palette: theme.palette,
+            child: SafeArea(
+              child: LayoutBuilder(
+                builder: (context, box) => SingleChildScrollView(
+                  padding: box.maxWidth <= 620
+                      ? const EdgeInsets.fromLTRB(14, 14, 14, 40)
+                      : const EdgeInsets.fromLTRB(20, 24, 20, 48),
+                  child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1360),
-                      child: LayoutBuilder(
-                        builder: (context, box) {
-                          final compact = box.maxWidth < 600;
-                          return SingleChildScrollView(
-                            padding: compact
-                                ? const EdgeInsets.fromLTRB(16, 16, 16, 32)
-                                : const EdgeInsets.fromLTRB(32, 24, 32, 40),
-                            child: _body(
-                              context,
-                              s,
-                              palette,
-                              box.maxWidth >= 1040,
-                              compact,
-                            ),
-                          );
-                        },
-                      ),
+                      constraints: const BoxConstraints(maxWidth: 1200),
+                      child: _page(snap.data!, box.maxWidth),
                     ),
                   ),
                 ),
               ),
-            );
-          },
-        );
-      },
+            ),
+          ),
+        ),
+      ),
     );
   }
 
-  Widget _body(
-    BuildContext context,
-    SpeakerState s,
-    EggelPalette palette,
-    bool wide,
-    bool compact,
-  ) {
-    final l = link;
-    final nowPlaying = _NowPlayingCard(
-      speaker: speaker,
-      state: s,
-      palette: palette,
-      compact: compact,
+  Widget _page(SpeakerState s, double width) {
+    final palette = theme.palette;
+    final wide = width > 1040;
+    final phone = width <= 620;
+    final pad = phone ? 18.0 : 22.0;
+    GlowCard card(Widget child) =>
+        GlowCard(palette: palette, padding: pad, child: child);
+
+    final now = card(
+      _NowPlaying(speaker: speaker, state: s, palette: palette, phone: phone),
     );
-    final volume = _VolumeCard(
-      speaker: speaker,
-      state: s,
-      palette: palette,
-      tools: tools,
-      compact: compact,
+    final volume = card(
+      _Volume(speaker: speaker, state: s, palette: palette, tools: tools),
     );
-    final sound = _SoundCard(palette: palette, link: l);
-    final speakerCol = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _SpeakerCard(state: s, palette: palette, link: l),
-        const SizedBox(height: 20),
-        const SoonCard(
-          key: Key('find-card'),
-          icon: Icons.search,
-          title: 'Find my speaker',
-          subtitle: 'Play a chime to locate it. Soon.',
-        ),
-        const SizedBox(height: 20),
-        const SoonCard(
-          key: Key('megaphone-card'),
-          icon: Icons.mic_none,
-          title: 'Megaphone',
-          subtitle: 'Send your mic to the speaker. Soon.',
-        ),
-      ],
+    final sound = card(SoundCard(palette: palette, link: link, phone: phone));
+    final speakerCard = card(
+      SpeakerCard(palette: palette, link: link, name: s.name),
     );
     final toolCards = [
-      SleepCard(tools: tools, palette: palette),
-      CapCard(tools: tools, palette: palette),
-      AlarmCard(tools: tools, palette: palette),
-      NightCard(tools: tools, palette: palette),
+      card(SleepCard(tools: tools, accent: palette.accent)),
+      card(CapCard(tools: tools, accent: palette.accent)),
+      card(AlarmCard(tools: tools, accent: palette.accent)),
+      card(NightCard(tools: tools, accent: palette.accent)),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Header(state: s, palette: palette, link: l, theme: theme),
-        if (!s.mediaAccess) ...[
-          const SizedBox(height: 16),
-          AccessBanner(palette: palette, onAllow: speaker.requestMediaAccess),
-        ],
+        _Header(state: s, link: link, theme: theme),
         const SizedBox(height: 20),
+        if (!s.mediaAccess) ...[
+          card(_AccessBanner(onAllow: speaker.requestMediaAccess)),
+          const SizedBox(height: 16),
+        ],
         if (wide) ...[
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(flex: 7, child: nowPlaying),
-                const SizedBox(width: 20),
-                Expanded(flex: 5, child: volume),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(flex: 8, child: sound),
-              const SizedBox(width: 20),
-              Expanded(flex: 4, child: speakerCol),
-            ],
-          ),
-          const SizedBox(height: 20),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < toolCards.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 20),
-                  Expanded(child: toolCards[i]),
-                ],
-              ],
-            ),
-          ),
+          _CardRow([(7, now), (5, volume)]),
+          _CardRow([(8, sound), (4, speakerCard)]),
+          _CardRow([for (final c in toolCards) (3, c)]),
         ] else ...[
-          nowPlaying,
-          const SizedBox(height: 20),
-          volume,
-          const SizedBox(height: 20),
-          sound,
-          const SizedBox(height: 20),
-          speakerCol,
-          for (final c in toolCards) ...[const SizedBox(height: 20), c],
+          for (final c in [now, volume, sound, speakerCard])
+            _CardRow([(12, c)]),
+          if (phone)
+            for (final c in toolCards) _CardRow([(12, c)])
+          else ...[
+            _CardRow([(6, toolCards[0]), (6, toolCards[1])]),
+            _CardRow([(6, toolCards[2]), (6, toolCards[3])]),
+          ],
         ],
       ],
+    );
+  }
+}
+
+/// Cards side by side, each as tall as the tallest. The numbers are columns
+/// out of twelve, with the 16 px gaps taken into account.
+class _CardRow extends StatelessWidget {
+  const _CardRow(this.cells);
+  final List<(int, Widget)> cells;
+
+  @override
+  Widget build(BuildContext context) {
+    const gap = 16.0;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: gap),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, (span, child)) in cells.indexed) ...[
+              if (i > 0) const SizedBox(width: gap),
+              Expanded(flex: span, child: child),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
 
 class _Header extends StatelessWidget {
-  const _Header({
-    required this.state,
-    required this.palette,
-    required this.link,
-    required this.theme,
-  });
+  const _Header({required this.state, required this.link, required this.theme});
 
   final SpeakerState state;
-  final EggelPalette palette;
   final SpeakerLink? link;
   final ThemeController theme;
 
   @override
   Widget build(BuildContext context) {
-    final l = link;
-    final name = l?.name ?? state.name;
+    final accent = theme.palette.accent;
     final out = outputLabel(state.name);
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 16,
+      spacing: 12,
       runSpacing: 12,
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: palette.accent,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: palette.accent.withValues(alpha: 0.5),
-                    blurRadius: 28,
-                  ),
-                ],
-              ),
-              child: const Icon(Icons.speaker_outlined, color: eggelOnAccent),
+            Text(
+              link?.name ?? state.name,
+              key: const Key('speaker-name'),
+              style: inter(30, weight: 600, tracking: -0.04, height: 1.05),
             ),
-            const SizedBox(width: 14),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  key: const Key('speaker-name'),
-                  style: const TextStyle(
-                    fontFamily: kHeadingFont,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    color: eggelText,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                const Text(
-                  'Eggel companion',
-                  style: TextStyle(fontSize: 13, color: eggelMuted),
-                ),
-              ],
-            ),
+            const SizedBox(height: 6),
+            Text('Eggel companion', style: dimText),
           ],
         ),
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 12,
-          runSpacing: 8,
+          runSpacing: 4,
           children: [
-            _Pill(
+            Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 15),
+              decoration: BoxDecoration(
+                color: eggelWell,
+                borderRadius: BorderRadius.circular(99),
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
+                spacing: 8,
                 children: [
                   Container(
                     width: 8,
                     height: 8,
                     decoration: BoxDecoration(
-                      color: state.connected ? palette.accent : eggelMuted,
                       shape: BoxShape.circle,
-                      boxShadow: state.connected
-                          ? [BoxShadow(color: palette.accent, blurRadius: 8)]
-                          : null,
+                      color: state.connected ? accent : eggelDim,
+                      boxShadow: [
+                        if (state.connected)
+                          BoxShadow(color: accent, blurRadius: 10),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 8),
                   Text(
                     state.connected ? 'Connected' : 'Not connected',
                     key: const Key('status'),
-                    style: const TextStyle(fontSize: 13, color: eggelText),
+                    style: inter(14),
                   ),
-                  if (out.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    Text(
-                      out,
-                      style: const TextStyle(fontSize: 13, color: eggelMuted),
-                    ),
-                  ],
+                  if (state.connected && out.isNotEmpty)
+                    Text(out, style: dimText),
                 ],
               ),
             ),
-            if (l?.battery != null)
-              _Pill(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.battery_5_bar, size: 18, color: eggelText),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${l!.battery}%',
-                      key: const Key('battery'),
-                      style: const TextStyle(fontSize: 13, color: eggelText),
-                    ),
-                  ],
-                ),
-              ),
-            _Dots(theme: theme),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final p in allPalettes)
+                  _ThemeDot(theme: theme, palette: p),
+              ],
+            ),
           ],
         ),
       ],
@@ -306,515 +228,224 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _Pill extends StatelessWidget {
-  const _Pill({required this.child});
-  final Widget child;
+class _ThemeDot extends StatelessWidget {
+  const _ThemeDot({required this.theme, required this.palette});
 
-  @override
-  Widget build(BuildContext context) => GlassCard(
-    radius: 999,
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-    child: child,
-  );
-}
-
-class _Dots extends StatelessWidget {
-  const _Dots({required this.theme});
   final ThemeController theme;
+  final EggelPalette palette;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final p in allPalettes)
-          Tooltip(
-            message: p.name,
-            child: Semantics(
-              button: true,
-              selected: p == theme.palette,
-              label: '${p.name} color',
-              child: GestureDetector(
-                key: Key('theme-${p.name.toLowerCase()}'),
-                behavior: HitTestBehavior.opaque,
-                onTap: () => theme.select(p),
-                child: SizedBox(
-                  width: 36,
-                  height: 44,
-                  child: Center(
-                    child: Container(
-                      width: 20,
-                      height: 20,
-                      decoration: BoxDecoration(
-                        color: p.accent,
-                        shape: BoxShape.circle,
-                        border: p == theme.palette
-                            ? Border.all(color: eggelText, width: 2)
-                            : null,
-                        boxShadow: p == theme.palette
-                            ? [
-                                BoxShadow(
-                                  color: p.accent.withValues(alpha: 0.7),
-                                  blurRadius: 12,
-                                ),
-                              ]
-                            : null,
-                      ),
-                    ),
-                  ),
-                ),
+    final on = theme.palette == palette;
+    return Pressable(
+      key: Key('theme-${palette.name.toLowerCase()}'),
+      label: palette.name,
+      tooltip: true,
+      selected: on,
+      onTap: () => theme.select(palette),
+      child: SizedBox(
+        width: 34,
+        height: 44,
+        child: Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            width: on ? 28 : 18,
+            height: on ? 28 : 18,
+            padding: EdgeInsets.all(on ? 5 : 0),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                width: on ? 2 : 0,
+                color: on ? eggelInk : palette.accent,
+                style: on ? BorderStyle.solid : BorderStyle.none,
+              ),
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: palette.accent,
               ),
             ),
           ),
-      ],
+        ),
+      ),
     );
   }
 }
 
-class _NowPlayingCard extends StatelessWidget {
-  const _NowPlayingCard({
+class _AccessBanner extends StatelessWidget {
+  const _AccessBanner({required this.onAllow});
+  final VoidCallback onAllow;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    key: const Key('access-banner'),
+    spacing: 16,
+    children: [
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Show what\'s playing', style: inter(15)),
+            const SizedBox(height: 2),
+            Text(
+              'Allow access so the app can read the track and control playback.',
+              style: dimText,
+            ),
+          ],
+        ),
+      ),
+      InkButton(label: 'Allow', onTap: onAllow),
+    ],
+  );
+}
+
+class _NowPlaying extends StatelessWidget {
+  const _NowPlaying({
     required this.speaker,
     required this.state,
     required this.palette,
-    this.compact = false,
+    required this.phone,
   });
 
   final Speaker speaker;
   final SpeakerState state;
   final EggelPalette palette;
-  final bool compact;
+  final bool phone;
 
   @override
   Widget build(BuildContext context) {
-    final art = compact ? 200.0 : 240.0;
-    return GlassCard(
-      padding: EdgeInsets.all(compact ? 18 : 24),
-      radius: 24,
-      child: compact
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(child: _art(art)),
-                const SizedBox(height: 20),
-                _info(),
-              ],
-            )
-          : Row(
-              children: [
-                _art(art),
-                const SizedBox(width: 28),
-                Expanded(child: _info()),
-              ],
-            ),
-    );
-  }
-
-  Widget _art(double art) {
-    return Container(
-      width: art,
-      height: art,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [palette.accent, palette.glow2, palette.glow3],
-          stops: const [0, 0.55, 1],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: palette.accent.withValues(alpha: 0.4),
-            blurRadius: 48,
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: art * 0.46,
-            child: const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  colors: [Color(0x8C07080C), Color(0x0007080C)],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 14,
-            right: 14,
-            bottom: 14,
-            child: Visualizer(
-              color: Colors.white,
-              active: state.connected && state.playing,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _info() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final on = state.connected;
+    final playing = state.playing;
+    final align = phone ? TextAlign.center : TextAlign.start;
+    final orb = Orb(palette: palette, active: on && playing);
+    final info = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: phone
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                if (state.playing) ...[
-                  _Tag('Live', color: palette.accent),
-                  const SizedBox(width: 10),
-                ],
-                Flexible(
-                  child: Text(
-                    compact
-                        ? 'Now playing on this phone'
-                        : 'Now playing on this computer',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, color: eggelMuted),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              state.title.isEmpty ? 'Nothing playing' : state.title,
-              key: const Key('title'),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: kHeadingFont,
-                fontSize: compact ? 28 : 34,
-                fontWeight: FontWeight.w700,
-                color: eggelText,
-                letterSpacing: -0.7,
-                height: 1.1,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              state.artist,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 16, color: eggelMuted),
-            ),
-          ],
+        Text(playing ? 'Now playing' : 'Paused', style: dimText),
+        const SizedBox(height: 8),
+        ShinyText(
+          state.title.isEmpty ? 'Nothing playing' : state.title,
+          align: align,
+          style: inter(
+            phone ? 32 : 38,
+            weight: 600,
+            tracking: -0.045,
+            height: 1.12,
+          ),
         ),
-        const SizedBox(height: 20),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Transport(state: state, speaker: speaker, palette: palette),
+        if (state.artist.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            state.artist,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: inter(16, weight: 400, color: eggelDim),
+          ),
+        ],
+        const SizedBox(height: 26),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 14,
+          children: [
+            _round(
+              Icons.skip_previous,
+              'Previous',
+              on ? speaker.previous : null,
+            ),
+            _round(
+              playing ? Icons.pause : Icons.play_arrow,
+              playing ? 'Pause' : 'Play',
+              !on ? null : (playing ? speaker.pause : speaker.play),
+              big: true,
+            ),
+            _round(Icons.skip_next, 'Next', on ? speaker.next : null),
+          ],
         ),
       ],
     );
+    return phone
+        ? Column(children: [orb, const SizedBox(height: 18), info])
+        : Row(
+            children: [
+              orb,
+              const SizedBox(width: 30),
+              Expanded(child: info),
+            ],
+          );
   }
+
+  Widget _round(
+    IconData icon,
+    String label,
+    VoidCallback? onTap, {
+    bool big = false,
+  }) => Opacity(
+    opacity: onTap == null ? 0.4 : 1,
+    child: Pressable(
+      label: label,
+      tooltip: true,
+      radius: 99,
+      scale: 0.9,
+      onTap: onTap,
+      child: Container(
+        width: big ? 72 : 52,
+        height: big ? 72 : 52,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: big ? eggelInk : eggelWell2,
+        ),
+        child: Icon(
+          icon,
+          size: big ? 36 : 28,
+          color: big ? eggelOnInk : eggelInk,
+        ),
+      ),
+    ),
+  );
 }
 
-class _VolumeCard extends StatelessWidget {
-  const _VolumeCard({
+class _Volume extends StatelessWidget {
+  const _Volume({
     required this.speaker,
     required this.state,
     required this.palette,
     required this.tools,
-    this.compact = false,
   });
 
   final Speaker speaker;
   final SpeakerState state;
   final EggelPalette palette;
   final ToolsController tools;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: tools,
-      builder: (context, _) => _volumeBody(context),
-    );
-  }
-
-  Widget _volumeBody(BuildContext context) {
-    final on = state.connected;
     final cap = tools.effectiveCap;
-    final ring = VolumeRing(
-      value: state.volume,
-      palette: palette,
-      label: formatPercent(state.volume),
-      pulsing: on && state.playing,
-      size: compact ? 200 : 216,
-    );
-    Widget side(Widget body) => compact
-        ? Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [ring, const SizedBox(height: 20), body],
-          )
-        : Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              ring,
-              const SizedBox(width: 24),
-              Flexible(child: body),
-            ],
-          );
-    return GlassCard(
-      padding: EdgeInsets.all(compact ? 18 : 24),
-      radius: 24,
-      child: side(
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                GlassRoundButton(
-                  key: const Key('volume-down'),
-                  icon: Icons.remove,
-                  tooltip: 'Volume down',
-                  onPressed: on
-                      ? () => speaker.setVolume(
-                          stepPercent(state.volume, up: false),
-                        )
-                      : null,
-                ),
-                const SizedBox(width: 12),
-                GlassRoundButton(
-                  key: const Key('volume-up'),
-                  icon: Icons.add,
-                  tooltip: 'Volume up',
-                  onPressed: on
-                      ? () => speaker.setVolume(
-                          stepPercent(state.volume, up: true),
-                        )
-                      : null,
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (outputLabel(state.name).isNotEmpty)
-                  _Tag('${outputLabel(state.name)} output', color: eggelMuted),
-                _Tag(
-                  cap == null ? 'No cap' : 'Cap $cap',
-                  color: palette.accent,
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              '1 is just audible. Below the speaker\'s own lowest step the app quiets other apps instead.',
-              style: TextStyle(fontSize: 13, color: eggelMuted, height: 1.4),
-            ),
-          ],
+    return Column(
+      children: [
+        CardTitle(
+          'Volume',
+          trailing: Text(
+            cap == null ? 'No cap' : 'Capped at $cap',
+            style: dimText,
+          ),
         ),
-      ),
-    );
-  }
-}
-
-class _Tag extends StatelessWidget {
-  const _Tag(this.text, {required this.color});
-  final String text;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.16),
-      borderRadius: BorderRadius.circular(999),
-    ),
-    child: Text(
-      text.toUpperCase(),
-      style: TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.6,
-        color: color,
-      ),
-    ),
-  );
-}
-
-class _SoundCard extends StatelessWidget {
-  const _SoundCard({required this.palette, required this.link});
-
-  final EggelPalette palette;
-  final SpeakerLink? link;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = link;
-    final live = l != null && l.status == LinkStatus.connected;
-    final note = l == null
-        ? 'The equalizer needs the speaker link, which is not available on this device yet.'
-        : !l.available
-        ? 'Add the speaker\'s Tuya key to settings.json to turn on the equalizer.'
-        : live
-        ? 'Changes are made on the speaker itself.'
-        : '${l.detail.isEmpty ? 'Connecting to the speaker' : l.detail}. Presets turn on when it connects.';
-    return GlassCard(
-      padding: const EdgeInsets.all(24),
-      radius: 24,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Text(
-                'Sound',
-                style: TextStyle(
-                  fontFamily: kHeadingFont,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: eggelText,
-                ),
-              ),
-              const Spacer(),
-              _Tag(
-                live ? 'Live on the speaker' : 'Preview',
-                color: palette.accent,
-              ),
-            ],
+        const SizedBox(height: 18),
+        Opacity(
+          opacity: state.connected ? 1 : 0.5,
+          child: StudioKnob(
+            key: const Key('volume'),
+            value: state.volume,
+            cap: cap ?? 100,
+            accent: palette.accent,
+            enabled: state.connected,
+            onChanged: (v) => speaker.setVolume(v.toDouble()),
           ),
-          const SizedBox(height: 4),
-          Text(
-            note,
-            key: const Key('eq-note'),
-            style: const TextStyle(fontSize: 13, color: eggelMuted),
-          ),
-          const SizedBox(height: 16),
-          EqEditor(palette: palette, link: l),
-        ],
-      ),
-    );
-  }
-}
-
-class _SpeakerCard extends StatelessWidget {
-  const _SpeakerCard({
-    required this.state,
-    required this.palette,
-    required this.link,
-  });
-
-  final SpeakerState state;
-  final EggelPalette palette;
-  final SpeakerLink? link;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = link;
-    final live = l != null && l.status == LinkStatus.connected;
-    return GlassCard(
-      padding: const EdgeInsets.all(24),
-      radius: 24,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Text(
-                'Speaker',
-                style: TextStyle(
-                  fontFamily: kHeadingFont,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: eggelText,
-                ),
-              ),
-              const Spacer(),
-              _Tag(live ? 'Live' : 'Link off', color: palette.accent),
-            ],
-          ),
-          const SizedBox(height: 14),
-          if (l?.battery != null) ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  '${l!.battery}',
-                  style: const TextStyle(
-                    fontFamily: kHeadingFont,
-                    fontSize: 48,
-                    fontWeight: FontWeight.w700,
-                    color: eggelText,
-                    letterSpacing: -1,
-                    height: 1,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                const Text(
-                  '% battery',
-                  style: TextStyle(fontSize: 18, color: eggelMuted),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(99),
-              child: LinearProgressIndicator(
-                value: (l.battery!.clamp(0, 100)) / 100,
-                minHeight: 8,
-                color: palette.accent,
-                backgroundColor: Colors.white.withValues(alpha: 0.10),
-              ),
-            ),
-            const SizedBox(height: 16),
-          ] else
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Text(
-                l == null
-                    ? 'Battery needs the speaker link, which is not available on this device yet.'
-                    : !l.available
-                    ? 'Add the speaker\'s Tuya key to settings.json for battery and rename.'
-                    : (l.detail.isEmpty
-                          ? 'Connecting to the speaker'
-                          : l.detail),
-                key: const Key('needs-link'),
-                style: const TextStyle(fontSize: 13, color: eggelMuted),
-              ),
-            ),
-          if (live) LinkRename(link: l, palette: palette, framed: false),
-          const SizedBox(height: 8),
-          if (live) StereoPairRow(link: l, palette: palette),
-          for (final row in [if (!live) 'Stereo pair'])
-            Container(
-              constraints: const BoxConstraints(minHeight: 44),
-              decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Text(
-                    row,
-                    style: const TextStyle(fontSize: 14, color: eggelText),
-                  ),
-                  const Spacer(),
-                  const SoonTag(),
-                ],
-              ),
-            ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

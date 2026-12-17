@@ -44,10 +44,10 @@ class Dp {
 /// EQ presets in the app's order; the enum value is the datapoint value.
 const eqPresetNames = [
   'Default',
-  'Treble boost',
-  'Treble reducer',
-  'Bass boost',
-  'Bass reducer',
+  'Treble Boost',
+  'Treble Reducer',
+  'Bass Boost',
+  'Bass Reducer',
 ];
 
 /// Custom EQ body: `00 0a 65`, then ten bytes of 0xC0 + dB, 31 Hz to 16 kHz.

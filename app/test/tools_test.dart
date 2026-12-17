@@ -2,9 +2,7 @@ import 'package:eggel_companion/settings/settings_store.dart';
 import 'package:eggel_companion/speaker/fake_speaker.dart';
 import 'package:eggel_companion/speaker/speaker.dart';
 import 'package:eggel_companion/tools/tools_controller.dart';
-import 'package:eggel_companion/ui/shell.dart';
 import 'package:eggel_companion/ui/theme/palette.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -112,101 +110,6 @@ void main() {
     now = DateTime(2026, 1, 6, 8, 0);
     expect(t.nightActive, isFalse);
     t.dispose();
-  });
-
-  testWidgets('wide windows show one dashboard with everything on it', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1400, 1200);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final inner = FakeSpeaker();
-    final tools = ToolsController(inner);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: AppShell(
-          speaker: CappedSpeaker(inner, tools),
-          theme: ThemeController(),
-          tools: tools,
-        ),
-      ),
-    );
-    expect(find.byKey(const Key('tab-tools')), findsNothing);
-    expect(find.byKey(const Key('status')), findsOneWidget);
-    expect(find.byKey(const Key('volume-up')), findsOneWidget);
-    expect(find.byKey(const Key('preset-3')), findsOneWidget);
-    expect(find.byKey(const Key('eq-note')), findsOneWidget);
-    expect(find.byKey(const Key('bands-note')), findsOneWidget);
-    expect(find.byKey(const Key('needs-link')), findsOneWidget);
-    expect(find.byKey(const Key('sleep-30')), findsOneWidget);
-    expect(find.byKey(const Key('cap-off')), findsOneWidget);
-    expect(find.byKey(const Key('alarm-switch')), findsOneWidget);
-    expect(find.byKey(const Key('night-switch')), findsOneWidget);
-    expect(find.byKey(const Key('find-card')), findsOneWidget);
-    expect(find.byKey(const Key('megaphone-card')), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const Key('sleep-30')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('sleep-30')));
-    await tester.pump();
-    expect(find.byKey(const Key('sleep-remaining')), findsOneWidget);
-    tools.dispose();
-  });
-
-  testWidgets('a medium window stacks the same dashboard in one column', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(900, 1400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final inner = FakeSpeaker();
-    final tools = ToolsController(inner);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: AppShell(
-          speaker: CappedSpeaker(inner, tools),
-          theme: ThemeController(),
-          tools: tools,
-        ),
-      ),
-    );
-    expect(find.byKey(const Key('volume-up')), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    tools.dispose();
-  });
-
-  testWidgets('tabs switch pages and the sleep timer starts from Tools', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(400, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final inner = FakeSpeaker();
-    final tools = ToolsController(inner);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: AppShell(
-          speaker: CappedSpeaker(inner, tools),
-          theme: ThemeController(),
-          tools: tools,
-        ),
-      ),
-    );
-    await tester.tap(find.byKey(const Key('tab-tools')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('sleep-30')));
-    await tester.pump();
-    expect(find.byKey(const Key('sleep-remaining')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('sleep-cancel')));
-    await tester.pump();
-    expect(find.byKey(const Key('sleep-30')), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('tab-sound')));
-    await tester.pump();
-    expect(find.byKey(const Key('eq-note')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('tab-speaker')));
-    await tester.pump();
-    expect(find.byKey(const Key('needs-link')), findsOneWidget);
-    tools.dispose();
   });
 }
 

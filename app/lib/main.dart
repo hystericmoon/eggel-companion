@@ -9,7 +9,7 @@ import 'speaker/channel_speaker.dart';
 import 'speaker/fake_speaker.dart';
 import 'speaker/speaker.dart';
 import 'tools/tools_controller.dart';
-import 'ui/shell.dart';
+import 'ui/dashboard_page.dart';
 import 'ui/theme/palette.dart';
 
 Future<void> main() async {
@@ -84,6 +84,7 @@ class _EggelAppState extends State<EggelApp> {
       listenable: _theme,
       builder: (context, _) => MaterialApp(
         title: 'Eggel Companion',
+        debugShowCheckedModeBanner: false,
         themeMode: ThemeMode.dark,
         darkTheme: ThemeData(
           colorSchemeSeed: _theme.palette.accent,
@@ -92,7 +93,7 @@ class _EggelAppState extends State<EggelApp> {
           useMaterial3: true,
           fontFamily: 'Inter',
         ),
-        home: AppShell(
+        home: DashboardPage(
           speaker: widget.speaker,
           theme: _theme,
           tools: widget.tools,
