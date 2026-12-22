@@ -2,7 +2,6 @@ package com.eggelcompanion.eggel_companion
 
 import android.content.ComponentName
 import android.content.Intent
-import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -22,6 +21,9 @@ class MainActivity : FlutterActivity() {
         val ble = BleBridge(this).also { bleBridge = it }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "eggel/ble")
             .setMethodCallHandler { call, result -> ble.handle(call, result) }
+        val mega = MegaphoneBridge(this, audio).also { megaphone = it }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "eggel/megaphone")
+            .setMethodCallHandler { call, result -> mega.handle(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "eggel/media")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -47,10 +49,17 @@ class MainActivity : FlutterActivity() {
     }
 
     private var bleBridge: BleBridge? = null
+    private var megaphone: MegaphoneBridge? = null
+
+    override fun onStop() {
+        megaphone?.stop("background")
+        super.onStop()
+    }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         bleBridge?.onPermissionResult(requestCode, grantResults)
+        megaphone?.onPermissionResult(requestCode, grantResults)
     }
 
     private fun hasListenerAccess(): Boolean {
@@ -83,9 +92,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun state(): Map<String, Any?> {
-        // 8 = A2DP, 26 = BLE headset, 27 = BLE speaker
-        val btTypes = setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, 26, 27)
-        val device = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type in btTypes }
+        val device = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type in bluetoothOutputs }
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         val volume = (audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 100.0 / max).roundToInt()
         val access = hasListenerAccess()

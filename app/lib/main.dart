@@ -8,6 +8,7 @@ import 'settings/settings_store.dart';
 import 'speaker/channel_speaker.dart';
 import 'speaker/fake_speaker.dart';
 import 'speaker/speaker.dart';
+import 'tools/megaphone.dart';
 import 'tools/tools_controller.dart';
 import 'ui/dashboard_page.dart';
 import 'ui/theme/palette.dart';
@@ -46,6 +47,7 @@ Future<void> main() async {
       tools: tools,
       settings: settings,
       link: link,
+      megaphone: Platform.isAndroid ? Megaphone(ChannelMegaphone()) : null,
     ),
   );
 }
@@ -57,9 +59,13 @@ class EggelApp extends StatefulWidget {
     required this.tools,
     this.settings,
     this.link,
+    this.megaphone,
   });
 
   final SpeakerLink? link;
+
+  /// Phones only: null hides the card.
+  final Megaphone? megaphone;
   final AppSettings? settings;
   final Speaker speaker;
   final ToolsController tools;
@@ -98,6 +104,7 @@ class _EggelAppState extends State<EggelApp> {
           theme: _theme,
           tools: widget.tools,
           link: widget.link,
+          megaphone: widget.megaphone,
         ),
       ),
     );

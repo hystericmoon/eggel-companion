@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../link/speaker_link.dart';
 import '../speaker/speaker.dart';
+import '../tools/megaphone.dart';
 import '../tools/tools_controller.dart';
+import 'megaphone_card.dart';
 import 'motion/backdrop.dart';
 import 'sound_card.dart';
 import 'speaker_card.dart';
@@ -30,12 +32,14 @@ class DashboardPage extends StatelessWidget {
     required this.theme,
     required this.tools,
     this.link,
+    this.megaphone,
   });
 
   final Speaker speaker;
   final ThemeController theme;
   final ToolsController tools;
   final SpeakerLink? link;
+  final Megaphone? megaphone;
 
   @override
   Widget build(BuildContext context) {
@@ -93,6 +97,16 @@ class DashboardPage extends StatelessWidget {
     final speakerCard = card(
       SpeakerCard(palette: palette, link: link, name: s.name),
     );
+    final mega = megaphone;
+    final megaCard = mega == null
+        ? null
+        : card(
+            MegaphoneCard(
+              megaphone: mega,
+              accent: palette.accent,
+              connected: s.connected,
+            ),
+          );
     final toolCards = [
       card(SleepCard(tools: tools, accent: palette.accent)),
       card(CapCard(tools: tools, accent: palette.accent)),
@@ -112,8 +126,9 @@ class DashboardPage extends StatelessWidget {
           _CardRow([(7, now), (5, volume)]),
           _CardRow([(8, sound), (4, speakerCard)]),
           _CardRow([for (final c in toolCards) (3, c)]),
+          if (megaCard != null) _CardRow([(12, megaCard)]),
         ] else ...[
-          for (final c in [now, volume, sound, speakerCard])
+          for (final c in [now, volume, ?megaCard, sound, speakerCard])
             _CardRow([(12, c)]),
           if (phone)
             for (final c in toolCards) _CardRow([(12, c)])

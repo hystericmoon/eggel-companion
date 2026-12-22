@@ -4,6 +4,7 @@ import 'link/demo_link.dart';
 import 'main.dart';
 import 'speaker/fake_speaker.dart';
 import 'speaker/speaker.dart';
+import 'tools/megaphone.dart';
 import 'tools/tools_controller.dart';
 
 /// The whole UI on fake data: no Bluetooth, no sound, no volume changes and no
@@ -26,6 +27,7 @@ void main() {
       speaker: CappedSpeaker(inner, tools),
       tools: tools,
       link: DemoLink(),
+      megaphone: Megaphone(DemoMegaphone()),
     ),
   );
 }
