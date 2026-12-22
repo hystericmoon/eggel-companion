@@ -68,14 +68,22 @@ class _StudioKnobState extends State<StudioKnob>
     _angle = d.direction;
     _exact = _s.target;
     _turning = _onKnob(d, size);
-    if (!_turning) _jump(d);
+    if (!_turning) _jump(d, press: true);
   }
 
-  void _jump(Offset d) {
-    var q = (d.direction - _start + 4 * pi) % (2 * pi);
-    // In the gap at the bottom, go to whichever end is closer.
-    if (q > _sweep) q = q < _sweep + pi / 4 ? _sweep : 0;
-    _set(q / _sweep * 100);
+  void _jump(Offset d, {bool press = false}) {
+    final q = (d.direction - _start + 4 * pi) % (2 * pi);
+    final inGap = q > _sweep;
+    // The gap at the bottom sits between silent and full volume. A press there
+    // does nothing, and a drag can't leap across it.
+    if (inGap) {
+      if (press) return;
+      if (_s.target <= 25) _set(0);
+      if (_s.target >= 75) _set(100);
+      return;
+    }
+    final v = q / _sweep * 100;
+    if (press || (v - _s.target).abs() <= 50) _set(v);
   }
 
   void _move(Offset at, Size size) {

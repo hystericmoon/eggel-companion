@@ -52,6 +52,7 @@ class BleBridge(private val activity: Activity) {
     private val scanTimeout = Runnable {
         if (scanning) {
             stopScan()
+            stopped = true // or the next connect() would do nothing
             status("failed", "Speaker not found. It must be on and not connected to a phone.")
         }
     }
@@ -100,6 +101,7 @@ class BleBridge(private val activity: Activity) {
         if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
             startScan()
         } else {
+            stopped = true
             status("failed", "Bluetooth permission was not granted")
         }
     }

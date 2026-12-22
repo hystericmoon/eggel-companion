@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -155,6 +156,8 @@ class _HoldButtonState extends State<HoldButton>
     _ticker.start();
   }
 
+  Offset _from = Offset.zero;
+
   void _hold(bool on) {
     if (widget.onHeld == null || _held == on) return;
     if (on && widget.busy) return widget.onCancel();
@@ -218,7 +221,12 @@ class _HoldButtonState extends State<HoldButton>
               behavior: HitTestBehavior.opaque,
               onPointerDown: (e) {
                 PointerField.maybeOf(context)?.claim(e.pointer);
+                _from = e.position;
                 _hold(true);
+              },
+              // A finger that moves is scrolling, not holding.
+              onPointerMove: (e) {
+                if ((e.position - _from).distance > kTouchSlop) _hold(false);
               },
               onPointerUp: (_) => _hold(false),
               onPointerCancel: (_) => _hold(false),

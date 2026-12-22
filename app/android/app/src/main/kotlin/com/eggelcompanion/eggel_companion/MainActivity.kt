@@ -102,6 +102,7 @@ class MainActivity : FlutterActivity() {
             "connected" to (device != null),
             "name" to (device?.productName?.toString() ?: ""),
             "volume" to volume,
+            "steps" to max,
             "mediaAccess" to access,
             "playing" to (c?.playbackState?.state?.let { it == PlaybackState.STATE_PLAYING } ?: audio.isMusicActive),
             "title" to (meta?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE) ?: ""),
